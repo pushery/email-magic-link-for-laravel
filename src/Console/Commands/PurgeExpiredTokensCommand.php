@@ -14,11 +14,12 @@ use EmailMagicLink\Support\TableLookup;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\Isolatable;
 use Illuminate\Database\Connection;
+use Symfony\Component\Console\Attribute\AsCommand;
 
 /**
  * Deletes expired and consumed magic-link tokens — and expired and settled
  * invitations in the same run, whenever their table exists, and the package's
- * expired keys in a database cache store.
+ * expired keys in a database, a file or a storage cache store.
  *
  * Schedule it (for example daily) so neither table grows unbounded:
  * Schedule::command('email-magic-link:purge')->daily();
@@ -27,6 +28,7 @@ use Illuminate\Database\Connection;
  * from a schedule line like the one above that passes no `--isolated`. Deletes in chunks
  * (config `prune.chunk`), so no single statement holds its row locks for long.
  */
+#[AsCommand(name: 'email-magic-link:purge')]
 final class PurgeExpiredTokensCommand extends Command implements Isolatable
 {
     protected $signature = 'email-magic-link:purge';
@@ -101,9 +103,9 @@ final class PurgeExpiredTokensCommand extends Command implements Isolatable
                 $this->info("Purged {$invitations} invitation(s).");
             }
 
-            // The package's expired keys in a database cache store, which deletes such a row only when its key is read
-            // again, and nobody reads the note of a past sign-in again. The line appears only when a row went, so an
-            // installation whose stores are no database stores sees the output it always saw.
+            // The package's expired keys in a database, a file or a storage cache store, which deletes such an entry only
+            // when its key is read again, and nobody reads the note of a past sign-in again. The line appears only when
+            // one went, so an installation whose stores expire their entries themselves sees the output it always saw.
             $keys = $cacheKeys();
 
             if ($keys > 0) {

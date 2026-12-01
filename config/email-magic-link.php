@@ -16,12 +16,14 @@ return [
     | Turns the magic-link channel on or off independently of whether Fortify
     | is installed. When false, no routes, notifications, or rate limiters are
     | registered: the package becomes inert. A variable that is set but empty
-    | counts as not set and keeps the channel on; `false`, `off`, `no` and `0`
-    | switch it off.
+    | counts as not set and keeps the channel on, and so do `empty`, `(empty)`,
+    | `null` and `(null)`; `false`, `off`, `no` and `0` switch it off. A spelling
+    | that says neither on nor off stops the boot with an error that names the
+    | variable.
     |
     */
 
-    'enabled' => EnvSwitch::read(env('EMAIL_MAGIC_LINK_ENABLED', true), true),
+    'enabled' => EnvSwitch::read(env('EMAIL_MAGIC_LINK_ENABLED', true), true, 'EMAIL_MAGIC_LINK_ENABLED'),
 
     /*
     |--------------------------------------------------------------------------
@@ -365,7 +367,7 @@ return [
     */
 
     'remember' => [
-        'enabled' => EnvSwitch::read(env('EMAIL_MAGIC_LINK_REMEMBER', false), false),
+        'enabled' => EnvSwitch::read(env('EMAIL_MAGIC_LINK_REMEMBER', false), false, 'EMAIL_MAGIC_LINK_REMEMBER'),
     ],
 
     /*
@@ -671,7 +673,7 @@ return [
 
     'resend' => [
         // A protection, so a set but empty value keeps it on instead of switching it off.
-        'enabled' => EnvSwitch::read(env('EMAIL_MAGIC_LINK_RESEND', true), true),
+        'enabled' => EnvSwitch::read(env('EMAIL_MAGIC_LINK_RESEND', true), true, 'EMAIL_MAGIC_LINK_RESEND'),
 
         'cooldown' => [
             'base' => 30,
@@ -764,7 +766,7 @@ return [
     */
 
     'invitations' => [
-        'enabled' => EnvSwitch::read(env('EMAIL_MAGIC_LINK_INVITATIONS_ENABLED', false), false),
+        'enabled' => EnvSwitch::read(env('EMAIL_MAGIC_LINK_INVITATIONS_ENABLED', false), false, 'EMAIL_MAGIC_LINK_INVITATIONS_ENABLED'),
         // Read like "ttl": a value that is not a number, or is below 1, keeps the shipped week, and
         // a fraction above 1 counts by its whole part.
         'ttl' => EnvNumber::atLeastOne(env('EMAIL_MAGIC_LINK_INVITATION_TTL'), 604800, 'EMAIL_MAGIC_LINK_INVITATION_TTL'),

@@ -45,6 +45,7 @@ use EmailMagicLink\Support\InvitationGuard;
 use EmailMagicLink\Support\IssuanceLock;
 use EmailMagicLink\Support\LanguageFallbackLoader;
 use EmailMagicLink\Support\MagicLinkConfig;
+use EmailMagicLink\Support\PruneExpiredCacheKeys;
 use EmailMagicLink\Support\RateLimits;
 use EmailMagicLink\Support\TokenHasher;
 use Illuminate\Auth\AuthManager;
@@ -268,6 +269,10 @@ final class EmailMagicLinkServiceProvider extends ServiceProvider
             $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         }
 
+        // Before the master switch: a count written while the package ran expires on its own clock, and the
+        // pruner clears it whether the package is on or off by then.
+        $this->handTheResendCountsToThePruner();
+
         // Decided at boot so published config is in force (the authenticator is
         // only resolved at request time, after this wrapping is applied).
         $this->registerFortifyBridge($config);
@@ -297,6 +302,19 @@ final class EmailMagicLinkServiceProvider extends ServiceProvider
         $this->registerRoutes($config);
         $this->wrapRouteMiddleware();
         $this->registerPruneSchedule($config);
+    }
+
+    /**
+     * The resend guard keeps its counts under `eml:resend:` in the store `resend.store` names, which can be
+     * one beside the default store. The pruner reads that store and that prefix as well, read when the pruner
+     * is resolved, so an expired count goes as an expired key of the package does.
+     */
+    private function handTheResendCountsToThePruner(): void
+    {
+        $this->app->when(PruneExpiredCacheKeys::class)->needs('$also')->give(static fn (Application $app): array => [[
+            'store' => $app->make(MagicLinkConfig::class)->resendStore(),
+            'keys' => [DefaultResendGuard::CACHE_PREFIX],
+        ]]);
     }
 
     /**

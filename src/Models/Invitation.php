@@ -6,6 +6,7 @@ namespace EmailMagicLink\Models;
 
 use Carbon\CarbonInterface;
 use EmailMagicLink\Models\Concerns\Replaceable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Override;
@@ -83,5 +84,25 @@ class Invitation extends Model
     public function isRevoked(): bool
     {
         return $this->revoked_at !== null;
+    }
+
+    /**
+     * The open invitations of a scope, oldest first: neither accepted nor revoked, and not yet expired.
+     *
+     * The package itself only ever looks an invitation up by its address and guard, so this is for an application
+     * that lists the invitations a scope still has out, such as a workspace's pending members. The order is stable
+     * for paging, and the migration that indexes the open invitations of a scope serves it in index order.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeOpenIn(Builder $query, string $scope, ?CarbonInterface $now = null): Builder
+    {
+        return $query->where('scope', $scope)
+            ->whereNull('accepted_at')
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', $now ?? Carbon::now())
+            ->orderBy('created_at')
+            ->orderBy('id');
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EmailMagicLink\Console\Commands;
 
 use Illuminate\Console\Command;
+use Symfony\Component\Console\Attribute\AsCommand;
 
 /**
  * Publishes the configuration (and optionally the views) and prints the next steps.
@@ -12,6 +13,7 @@ use Illuminate\Console\Command;
  * The migration is loaded automatically, so a fresh app works without publishing
  * anything; this command is a convenience for customizing the config or views.
  */
+#[AsCommand(name: 'email-magic-link:install')]
 final class InstallCommand extends Command
 {
     protected $signature = 'email-magic-link:install

@@ -205,10 +205,11 @@ Schedule::command('email-magic-link:purge')->daily();
 
 Do not do both — that is two scheduler entries for one job.
 
-On a database cache store the purge also deletes the package's expired cache keys, the notes of
-past sign-ins and the resend counters of addresses that never signed in, which such a store
-deletes only when a key is read again. A database store without a scheduled purge keeps every one
-of those rows.
+On a database, a file or a storage cache store the purge also deletes the package's expired
+cache keys, the notes of past sign-ins and the resend counters of addresses that never signed in,
+which such a store deletes only when a key is read again. It reads the default store, the store of
+the rate limiter and the store in `resend.store`. Such a store without a scheduled purge keeps
+every one of those entries.
 
 ## Examples
 

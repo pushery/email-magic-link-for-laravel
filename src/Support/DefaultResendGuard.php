@@ -35,7 +35,12 @@ use RuntimeException;
  */
 final readonly class DefaultResendGuard implements ResendGuard
 {
-    private const string CACHE_PREFIX = 'eml:resend:';
+    /**
+     * The prefix of the counts the guard keeps, which the provider hands the pruner in `$also`.
+     *
+     * @internal
+     */
+    public const string CACHE_PREFIX = 'eml:resend:';
 
     private const string LOCK_PREFIX = 'eml:resend:lock:';
 

@@ -4,6 +4,32 @@ All notable changes to this package are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.44.0] - 2026-12-01
+
+### ✨ Added
+
+- **The open invitations of a scope have a query of their own, and an index.** `Invitation::model()::query()->openIn($scope)` lists the invitations of one scope that are neither accepted nor revoked and not yet expired, oldest first, for an application that shows the invitations a tenant still has out. A new migration indexes that list by the scope, the two moments that close an invitation and the order, so it stays cheap in a scope with thousands of accepted invitations. Run `php artisan migrate` after the update. An application that publishes the package's migrations copies `0001_01_01_000007_index_the_open_invitations_of_a_scope.php` from `vendor/pushery/email-magic-link-for-laravel/database/migrations`.
+
+### 🔧 Changed
+
+- **`symfony/console` is a declared dependency.** Each command carries `#[AsCommand]`, which comes from the component. Every Laravel version the package supports installs it already, so no installation resolves differently.
+- **A switch set to a spelling that says neither on nor off stops the boot.** This holds for `EMAIL_MAGIC_LINK_ENABLED`, `EMAIL_MAGIC_LINK_REMEMBER`, `EMAIL_MAGIC_LINK_RESEND` and `EMAIL_MAGIC_LINK_INVITATIONS_ENABLED`. A value such as `ture` kept the value the package ships. The boot and `config:cache` now stop with an `InvalidArgumentException` that names the variable, the value as written and every spelling for on and off. A missing or empty line and `empty`, `(empty)`, `null` and `(null)` keep the shipped value, as before.
+
+  **Upgrade:** a host whose `.env` gives one of these variables another spelling corrects it, or deletes the line to keep the default.
+- **The WireKit screens take WireKit from 2.74.1 on.** The development constraint on `pushery/wirekit` moved to `^2.74.1`, so a resolution with `--prefer-lowest` installs 2.74.1 and proves the screens against it, no longer against 2.73.0. A host on WireKit 2.74.0 or older gets the plain views until it updates WireKit.
+
+### ⚡ Performance
+
+- **A start of the console builds none of the package's commands.** `email-magic-link:doctor`, `email-magic-link:install` and `email-magic-link:purge` carry `#[AsCommand]` with the name of their signature, so Laravel keeps each in the map of its loader and builds it only when it runs. Before, every start of a host's console built all of them through the container, for each run of the schedule, each queue worker and each `artisan` call, whatever ran.
+
+### 🐛 Fixed
+
+- **`email-magic-link:purge` deletes the package's expired cache keys from a file, a storage and a failover store as well, and from the store of the rate limiter.** It deleted them from a database store alone, so an application on a file store kept the note of every past sign-in and the resend record of every address that never signed in for good. It now reads the default store, `cache.limiter` and the store in `resend.store`, and in place of a failover store the stores it writes to. A file or a storage store names each file by the hash of its key, so there every expired file goes, the counts of the rate limiters among them, which the store already treats as missing. In a database store the resend records go wherever the purge finds them, so a record left in the default store from before `resend.store` named a store of its own goes too. On a file or a storage store the purge now prints the line `Purged N expired cache key(s).` when one went.
+
+### 📚 Documentation
+
+- **The requirements name the versions the package is tested on.** PHP 8.4.27, 8.5.x and 8.6.x, PostgreSQL 18.7 and MySQL 8.4.13, in the README and on the start page of the documentation.
+
 ## [0.43.0] - 2026-11-23
 
 ### 🔧 Changed
@@ -1597,7 +1623,8 @@ public repository sees the difference.
   `TwoFactorChallengeRequired`).
 - Publishable configuration, migration, and views.
 
-[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.43.0...HEAD
+[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.44.0...HEAD
+[0.44.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.41.1...v0.42.0
 [0.41.1]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.41.0...v0.41.1

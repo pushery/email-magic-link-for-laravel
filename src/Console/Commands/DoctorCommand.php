@@ -35,6 +35,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Translation\Translator;
 use InvalidArgumentException;
 use ReflectionProperty;
+use Symfony\Component\Console\Attribute\AsCommand;
 
 /**
  * Reports what a published config file does not know about.
@@ -52,6 +53,7 @@ use ReflectionProperty;
  * not mention?" — and answers it against the file on disk, never against the merged
  * runtime config, which by design always looks complete.
  */
+#[AsCommand(name: 'email-magic-link:doctor')]
 final class DoctorCommand extends Command
 {
     /** The section that explains the link-origin advice, printed in full so a terminal can open it. */

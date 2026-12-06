@@ -578,12 +578,20 @@ return [
     | security downgrade that disables 2FA for magic-link logins; it emits a
     | boot-time warning.
     |
+    | "guards_without_two_factor" names allowed guards whose users never sign
+    | in with a second factor, such as a guard for readers next to the one for
+    | staff. The bridge warns at boot about an allowed guard whose user
+    | provider differs from fortify.guard, because a two-factor user there
+    | cannot finish the challenge. A guard named here is left out of that
+    | warning, and a user with two factors on it is still refused.
+    |
     */
 
     'fortify' => [
         'mode' => env('EMAIL_MAGIC_LINK_FORTIFY', 'auto'),
         'respect_two_factor' => true,
         'challenge_route' => 'two-factor.login',
+        'guards_without_two_factor' => [],
     ],
 
     /*

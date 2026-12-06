@@ -22,7 +22,7 @@ final class WireKit
      * constraint, the release a resolution with `--prefer-lowest` installs. It moves with that constraint, and a test
      * holds the two together.
      */
-    public const string MINIMUM = '2.74.1'; // renovate: datasource=packagist depName=pushery/wirekit
+    public const string MINIMUM = '2.75.0'; // renovate: datasource=packagist depName=pushery/wirekit
 
     public static string $providerClass = 'Pushery\\WireKit\\WireKitServiceProvider';
 

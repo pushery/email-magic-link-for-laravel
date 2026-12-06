@@ -51,10 +51,12 @@ final class FortifyBridgeServiceProvider extends ServiceProvider
             return;
         }
 
+        $withoutTwoFactor = $config->guardsWithoutTwoFactor();
+
         foreach ($config->allowedGuards() as $guard) {
-            if (! $config->guardSharesFortifyProvider($guard)) {
+            if (! in_array($guard, $withoutTwoFactor, true) && ! $config->guardSharesFortifyProvider($guard)) {
                 Log::warning(
-                    "[email-magic-link] the [{$guard}] guard's user provider differs from fortify.guard; two-factor sign-in on that guard fails closed. Align the providers or keep two-factor users on the Fortify guard.",
+                    "[email-magic-link] the [{$guard}] guard's user provider differs from fortify.guard; two-factor sign-in on that guard fails closed. Align the providers, keep two-factor users on the Fortify guard, or name a guard whose users never use a second factor in email-magic-link.fortify.guards_without_two_factor.",
                 );
             }
         }

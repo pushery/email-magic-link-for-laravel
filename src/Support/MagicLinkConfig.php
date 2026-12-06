@@ -858,6 +858,32 @@ final readonly class MagicLinkConfig
         return is_string($guardProvider) && is_string($fortifyProvider) && $guardProvider === $fortifyProvider;
     }
 
+    /**
+     * The guards whose users never sign in with a second factor. The bridge leaves them out of its
+     * boot warning about a provider that differs from Fortify's, and a two-factor user on one of
+     * them is still refused. A name that is no string, or an empty one, names no guard.
+     *
+     * @return list<string>
+     */
+    public function guardsWithoutTwoFactor(): array
+    {
+        $guards = $this->repository()->get('email-magic-link.fortify.guards_without_two_factor');
+
+        if (! is_array($guards)) {
+            return [];
+        }
+
+        $list = [];
+
+        foreach ($guards as $guard) {
+            if (is_string($guard) && $guard !== '') {
+                $list[] = $guard;
+            }
+        }
+
+        return $list;
+    }
+
     public function requestLimiter(): string
     {
         return $this->string($this->repository()->get('email-magic-link.limiters.request'), 'email-magic-link:request');

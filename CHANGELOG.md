@@ -4,6 +4,16 @@ All notable changes to this package are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.45.0] - 2026-12-06
+
+### ✨ Added
+
+- **`fortify.guards_without_two_factor` names the guards whose users never sign in with a second factor.** The bridge warns at every boot about an allowed guard whose user provider differs from `fortify.guard`, and a guard for readers next to the one for staff gave that warning on every request and every scheduled task, with nothing to warn about. A guard named in the new key is left out of the warning. A user on it who does have two factors is still refused, as on any guard whose provider differs from Fortify's. The key defaults to an empty list, so nothing changes until a host names a guard.
+
+### 🔧 Changed
+
+- **The WireKit screens take WireKit from 2.75.0 on.** The development constraint on `pushery/wirekit` moved to `^2.75.0`, so a resolution with `--prefer-lowest` installs 2.75.0 and proves the screens against it, no longer against 2.74.1. A host on a WireKit older than 2.75.0 gets the plain views until it updates WireKit.
+
 ## [0.44.0] - 2026-12-01
 
 ### ✨ Added
@@ -1623,7 +1633,8 @@ public repository sees the difference.
   `TwoFactorChallengeRequired`).
 - Publishable configuration, migration, and views.
 
-[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.44.0...HEAD
+[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.45.0...HEAD
+[0.45.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.41.1...v0.42.0

@@ -23,7 +23,7 @@ use SensitiveParameter;
 /**
  * Eloquent-backed invitation store.
  */
-final readonly class DefaultInvitationStore implements InvitationStore
+final readonly class DefaultInvitationStore implements FindsAcceptedInvitations, InvitationStore
 {
     /**
      * How the purge claims its chunk. `skip locked` is the load-bearing half: it makes the
@@ -51,9 +51,9 @@ final readonly class DefaultInvitationStore implements InvitationStore
         // Serialized per address and guard, on the normalized address -- the same value
         // the row is keyed on, so two spellings of one mailbox cannot slip past each
         // other. See IssuanceLock for why the statement order below is not enough on its
-        // own. The scope stays out of the lock's key: two scopes of one address then take
-        // turns, which costs nothing, and the revoke below never meets a writer it was not
-        // already serialized with.
+        // own. The scope stays out of the lock's key, and so does the request's TenantScope:
+        // two scopes of one address then take turns for one transaction, and the revoke below
+        // never meets a writer it was not already serialized with.
         return $this->lock->run('invite', $normalized, $guard, fn (): IssuedInvitationToken => $this->connection()->transaction(function () use ($normalized, $guard, $context, $invitedBy, $ttl, $scope): IssuedInvitationToken {
             $now = Carbon::now();
             $plaintext = $this->generateToken();
@@ -128,6 +128,19 @@ final readonly class DefaultInvitationStore implements InvitationStore
         return $live instanceof Invitation
             ? InvitationClaimResult::success($live)
             : InvitationClaimResult::failed($this->classify($hash, $now));
+    }
+
+    public function accepted(#[SensitiveParameter] string $token): ?Invitation
+    {
+        // Pinned to the write connection like peek(): the acceptance that spent the token may be the
+        // request right before this one.
+        $accepted = Invitation::model()::query()
+            ->useWritePdo()
+            ->where('token_hash', $this->resolveHash($token))
+            ->whereNotNull('accepted_at')
+            ->first();
+
+        return $accepted instanceof Invitation ? $accepted : null;
     }
 
     public function claim(#[SensitiveParameter] string $token): InvitationClaimResult

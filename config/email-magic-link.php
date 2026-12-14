@@ -17,9 +17,9 @@ return [
     | is installed. When false, no routes, notifications, or rate limiters are
     | registered: the package becomes inert. A variable that is set but empty
     | counts as not set and keeps the channel on, and so do `empty`, `(empty)`,
-    | `null` and `(null)`; `false`, `off`, `no` and `0` switch it off. A spelling
-    | that says neither on nor off stops the boot with an error that names the
-    | variable.
+    | `null` and `(null)`; `true`, `(true)`, `on`, `yes` and `1` keep it on, and
+    | `false`, `(false)`, `off`, `no` and `0` switch it off. A spelling that says
+    | neither on nor off stops the boot with an error that names the variable.
     |
     */
 
@@ -144,6 +144,25 @@ return [
     */
 
     'lock_store' => env('EMAIL_MAGIC_LINK_LOCK_STORE'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | State store
+    |--------------------------------------------------------------------------
+    |
+    | A sign-in form sent twice, as a double click sends it, is answered as the
+    | sign-in it repeats, from a note the first request leaves for a minute.
+    | Null keeps the note in the default cache store, which `cache:clear` and
+    | `optimize:clear` flush: a deploy that runs either within that minute
+    | turns the second click into the refusal of a spent credential.
+    |
+    | Point this at a store that no `cache:clear` of the default store reaches.
+    | The note takes no lock, so the store needs none, and it can be the store
+    | `lock_store` names.
+    |
+    */
+
+    'state_store' => env('EMAIL_MAGIC_LINK_STATE_STORE'),
 
     /*
     |--------------------------------------------------------------------------
@@ -324,6 +343,26 @@ return [
     */
 
     'mail_identity' => null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tenant scope
+    |--------------------------------------------------------------------------
+    |
+    | A class implementing the TenantScope contract, asked in each request for
+    | the scope it belongs to, such as the tenant. The resend counts, the
+    | per-address buckets of the rate limiters and the lock taken while a code
+    | is issued carry that scope in their keys, so requests for an address in
+    | one tenant no longer use up its window in another under a shared cache.
+    | Name one only where the scope partitions the accounts: every account
+    | belongs to one scope.
+    |
+    | A class name rather than a closure, so it survives `config:cache`. Leave
+    | null for one scope, keyed by the address or the account alone.
+    |
+    */
+
+    'tenant_scope' => null,
 
     /*
     |--------------------------------------------------------------------------

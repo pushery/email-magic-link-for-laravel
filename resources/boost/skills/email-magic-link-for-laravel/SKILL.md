@@ -6,7 +6,7 @@ description: >
   or with a no-bypass Laravel Fortify two-factor handoff.
 license: MIT
 metadata:
-  author: pushery
+  author: "PUSHERY"
 ---
 
 # Email Magic Link for Laravel
@@ -113,14 +113,16 @@ decide the shape of the integration:
 | `invitations.enabled` | Turn on the invitation channel; needs `invitations.handler` and `invitations.view` — see Invitations |
 | `prune.chunk` | Rows one purge `DELETE` removes (default 1000) |
 
-The issuance lock and the resend guard's counters are state, not a cache: losing them before
-their time issues two live credentials for one address and lets more mail through than the
-cooldown and the window allow. Point `lock_store` and `resend.store` at a cache store of their own
-that keeps its keys: a Redis connection and database no other store uses, with
-`maxmemory-policy noeviction` and `appendonly yes`, or a database store with a table of its own.
-Leave the default store to the application's cache, because `cache:clear` and `optimize:clear`,
-which a deploy often runs, flush it. Memcached does not qualify: without `-M` it evicts, and every
-restart empties it. A Redis under `noeviction` that has filled up refuses every write instead.
+The issuance lock, the resend guard's counters and the note of a sign-in made a moment ago are
+state, not a cache: losing them before their time issues two live credentials for one address,
+lets more mail through than the cooldown and the window allow, and answers the second request of
+a double click as a spent credential. Point `lock_store`, `resend.store` and `state_store`
+(`EMAIL_MAGIC_LINK_STATE_STORE`) at a cache store of their own that keeps its keys: a Redis
+connection and database no other store uses, with `maxmemory-policy noeviction` and
+`appendonly yes`, or a database store with a table of its own. Leave the default store to the
+application's cache, because `cache:clear` and `optimize:clear`, which a deploy often runs, flush
+it. Memcached does not qualify: without `-M` it evicts, and every restart empties it. A Redis
+under `noeviction` that has filled up refuses every write instead.
 
 ### 3. Apply the package
 
@@ -208,8 +210,9 @@ Do not do both — that is two scheduler entries for one job.
 On a database, a file or a storage cache store the purge also deletes the package's expired
 cache keys, the notes of past sign-ins and the resend counters of addresses that never signed in,
 which such a store deletes only when a key is read again. It reads the default store, the store of
-the rate limiter and the store in `resend.store`. Such a store without a scheduled purge keeps
-every one of those entries.
+the rate limiter and the stores in `resend.store` and `state_store`, and in place of a failover
+store the stores it writes to. Such a store without a scheduled purge keeps every one of those
+entries.
 
 ## Examples
 
@@ -240,6 +243,10 @@ Deliver a link over your own channel — mint it, send it yourself, skip the
 package's request form and its notification entirely:
 
 ```php
+use App\Mail\InvoiceReady;
+use EmailMagicLink\Facades\EmailMagicLink;
+use Illuminate\Support\Facades\Mail;
+
 $sharedSecret = 'blue-harbor-42'; // a passphrase the recipient learned from you elsewhere
 
 $link = EmailMagicLink::issueLink($user, maxUses: 3, passphrase: $sharedSecret);
@@ -311,7 +318,7 @@ the invitation channel, never the sign-in flow (which would sign a non-member in
 ```
 
 ```php
-$invitation = app(EmailMagicLink\Contracts\InvitationIssuer::class)
+$invitation = app(\EmailMagicLink\Contracts\InvitationIssuer::class)
     ->invite('newcomer@example.com', context: ['roles' => ['editor']]);
 
 Mail::to('newcomer@example.com')->send(new YouAreInvited($invitation->url));
@@ -333,6 +340,12 @@ An application that swaps its cache per tenant discards Laravel's rate limiter a
 named limiter with it. Call `app(EmailMagicLink\Support\RateLimits::class)->define()` after the
 swap, and put the tenancy middleware into `routes.middleware`; leave `prune.schedule` off
 and run `email-magic-link:purge` through the tenancy runner instead.
+
+Tenants that share one cache keep the cache and point `tenant_scope` at a class implementing
+`EmailMagicLink\Contracts\TenantScope`, whose `current()` answers the tenant of the request,
+read from the request itself, such as its host. The resend counts, the rate-limit buckets of
+an address and the lock of a code then carry it, so requests for an address in one tenant no
+longer use up its window in another. Bind it only where every account belongs to one tenant.
 
 ## Anti-Patterns
 

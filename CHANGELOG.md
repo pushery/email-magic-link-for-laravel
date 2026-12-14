@@ -4,6 +4,38 @@ All notable changes to this package are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.46.0] - 2026-12-14
+
+### ✨ Added
+
+- **The person an accepted invitation invited, opening its link again signed in, is sent on as after the acceptance.** The link stays in the mail, and opening it again showed the refusal of a spent invitation to the very person it made a member. Signed in under the guard of the invitation and with its address, that person now goes to `invitations.redirect_to`. Everyone else still gets the refusal, which tells nobody whether a link was ever real. The default store answers this through the new `EmailMagicLink\Stores\FindsAcceptedInvitations`. A store of an application's own keeps the refusal until it implements that interface beside `InvitationStore`.
+- **A sign-in form sent twice is answered as the sign-in it repeats across a `cache:clear`, once `state_store` names a store of its own.** The note of a sign-in made a moment ago stood in the default cache store, so a `cache:clear` or `optimize:clear` during a deploy removed it, and the second click of a double click within that minute was refused as a spent credential. `state_store` (`EMAIL_MAGIC_LINK_STATE_STORE`) names the store the note stands in. The note takes no lock, so the store needs none, and it can be the one `lock_store` names. `email-magic-link:purge` deletes the expired notes from that store as well. Unset, the note stays in the default store, as before.
+
+### ⚡ Performance
+
+- **On PostgreSQL the first page of the open invitations of a scope is read in index order.** The index of 0.44.0 found the open invitations of a scope, but the planner of PostgreSQL does not take `accepted_at IS NULL` as a fixed value of the column, so it sorted every open invitation of the scope before it returned the first page of `Invitation::openIn()`. Migration `0001_01_01_000008_index_the_open_invitations_of_a_scope_in_order_on_postgresql` puts a partial index over the scope and the order in its place on PostgreSQL, which holds the open invitations alone. MySQL and SQLite keep the index of 0.44.0.
+
+  **Upgrade:** the migration runs with the next `php artisan migrate`. An application that publishes the package's migrations copies `0001_01_01_000008_index_the_open_invitations_of_a_scope_in_order_on_postgresql.php` from `vendor/pushery/email-magic-link-for-laravel/database/migrations`. A partial index an application added for the same list can go once it has run.
+
+### 🐛 Fixed
+
+- **After a migration of the package fails on MySQL or MariaDB, the session gets its own lock wait back.** The three seconds a migration bounds it to went back only when a migration ended, and now they go back as well when the next migration starts or the command ends.
+- **The pruner of expired keys deletes only the files a file cache store wrote, finds them under a path that holds `[`, `*` or `?`, and no longer stops when another process deleted a file at the same moment.** A file that stays and cannot be read or deleted stops the prune with an error that names the file.
+- **`TableLookup::qualified()` counts a table as `exists()` does.** A view, a sequence or an index under the name of a table no longer gets that table's schema in front: its name comes back unchanged, as for a table no query finds, so a schema lookup or an `ALTER` meant for the table never reaches another relation.
+- **A double click sends a form of the WireKit screens once.** The confirm and the code form spend what they send, so the second request of a double click answered with the refusal of a spent link or code although the first one signed the person in, and a request form sent a second mail. Each form sets WireKit's `submit-once` now: the first submission goes, and every further one waits until the next page shows, or ten seconds where the answer leaves the page as it is. The plain screens load no script and stay as they were, with the `data-email-magic-link-form` marker for a script of the host.
+- **A second click on a link, a code or an invitation after the answer to the first arrived is answered as the first one.** A form sent again within a minute of the sign-in it repeats is answered as that sign-in, and the note that answers it stood only under the session the first request came with. Signing in replaces that session, so a click after the first answer arrived, as on a page that takes seconds to leave, carried the new one and got the refusal of a spent credential while the person was already signed in. The note now goes under the session signing in leaves as well, and so does each repeat it answers. All of them end with the minute of the first sign-in, and another browser still gets the refusal.
+
+### 🔒 Security
+
+- **Requests for an address in one tenant no longer lock it out of another, once the application names the scope of a request.** The resend counts, the rate-limit buckets of an address and the lock taken while a code is issued were keyed by the address or the account alone. Under one cache, five requests for an address in any tenant used up its resend window in every other, and the requests needed no account. Two accounts with the same id in two tenants took the same lock, so a code requested for the second in the same moment was not sent. A class implementing the new `TenantScope` contract, named in `tenant_scope`, answers the scope of the current request, and each of those keys carries it. Without one, every key stays as it was. The lock of an invitation stays on the address alone, so two tenants inviting one address still take turns.
+
+### 📚 Documentation
+
+- **The cleanup guide names the counts the purge leaves behind.** The throttle middleware keeps the counts of the three limiters in `limiters` under an MD5 of the limiter's name and its key, outside the `email-magic-link:` prefix, so a database store keeps them after they expire. The guide says so and shows a scheduled query that deletes the expired rows of the cache table, or the store the limiter can move to instead.
+- **The comment on `enabled` names every spelling that keeps the channel on or switches it off.** `true`, `(true)`, `on`, `yes` and `1` keep it on, and `(false)` switches it off like `false`, because Laravel's `env()` reads both bracketed forms before the package sees the value.
+- **The configuration pages say what a switch does with a spelling that names neither on nor off.** The four switches read through `EnvSwitch::read()`, so such a spelling stops the boot with an error that names the variable, and the pages did not say so. The walkthrough says it for `EMAIL_MAGIC_LINK_ENABLED` and the reference for all four, with `(true)` and `(false)`, which switch, and `empty`, `(empty)`, `null` and `(null)`, which keep the default like an empty line.
+- **The configuration page and the Boost skill say that the purge reaches the stores behind a failover store.** `email-magic-link:purge` prunes the package's expired cache keys in the stores a failover store writes to, as the guide on keeping the token table small already said. The configuration page and the skill named only the stores themselves.
+
 ## [0.45.0] - 2026-12-06
 
 ### ✨ Added
@@ -1633,7 +1665,8 @@ public repository sees the difference.
   `TwoFactorChallengeRequired`).
 - Publishable configuration, migration, and views.
 
-[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.45.0...HEAD
+[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.46.0...HEAD
+[0.46.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.42.0...v0.43.0

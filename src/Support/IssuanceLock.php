@@ -115,24 +115,32 @@ final class IssuanceLock
      * Public because a caller has to hash the same subject the row is keyed on -- the
      * normalized address, not the raw input -- and a test has to be able to name the lock it
      * holds.
+     *
+     * @param  string  $tenant  The scope of the request, as TenantScope names it. Empty, the name
+     *                          is the one every release before the contract computed.
      */
-    public static function keyFor(string $scope, string $subject, string $guard): string
+    public static function keyFor(string $scope, string $subject, string $guard, string $tenant = ''): string
     {
         // Keyed with the application key, because the subject is a mail address (KeyedDigest).
-        return self::PREFIX.$scope.':'.KeyedDigest::of($subject.'|'.$guard);
+        $name = self::PREFIX.$scope.':'.KeyedDigest::of($subject.'|'.$guard);
+
+        // The tenant as a digest of its own, so no tenant and subject pair spells another one.
+        return $tenant === '' ? $name : $name.':'.KeyedDigest::of($tenant);
     }
 
     /**
      * @template TReturn
      *
      * @param  Closure(): TReturn  $callback
+     * @param  string  $tenant  The scope of the request, as TenantScope names it, for a subject that
+     *                          is unique only within it, such as the id of an account
      * @return mixed what the callback returns, of whatever type the caller's callback gives
      *
      * @phpstan-return TReturn
      */
-    public function run(string $scope, string $subject, string $guard, Closure $callback): mixed
+    public function run(string $scope, string $subject, string $guard, Closure $callback, string $tenant = ''): mixed
     {
-        $lock = $this->lock(self::keyFor($scope, $subject, $guard));
+        $lock = $this->lock(self::keyFor($scope, $subject, $guard, $tenant));
 
         // A LockTimeoutException propagates rather than being swallowed, and that is the
         // deliberate half. Falling through to an unserialized write is exactly the outcome this

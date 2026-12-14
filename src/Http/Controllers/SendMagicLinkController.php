@@ -7,6 +7,7 @@ namespace EmailMagicLink\Http\Controllers;
 use EmailMagicLink\Contracts\CaptchaGuard;
 use EmailMagicLink\Contracts\MailIdentity;
 use EmailMagicLink\Contracts\ResendGuard;
+use EmailMagicLink\Contracts\TenantScope;
 use EmailMagicLink\Contracts\TokenStore;
 use EmailMagicLink\Contracts\UserLookup;
 use EmailMagicLink\Events\MagicLinkRequested;
@@ -61,6 +62,7 @@ final class SendMagicLinkController
         IssuanceLock $lock,
         MailIdentity $identity,
         GuardSelection $guards,
+        TenantScope $tenants,
     ): Response {
         // Pre-issue challenge, before any user lookup, so it gates the request
         // without ever depending on whether the account exists.
@@ -70,8 +72,9 @@ final class SendMagicLinkController
 
         $email = $request->email();
 
-        // Escalating cooldown + rolling cap, keyed on the submitted email alone
-        // (never on whether it resolves to a user), so it stays enumeration-safe.
+        // Escalating cooldown + rolling cap, keyed on the submitted email and the
+        // request's scope alone (never on whether it resolves to a user), so it stays
+        // enumeration-safe.
         //
         // `resend.enabled` is checked here, not inside the guard. It is the switch
         // for this endpoint, which is what its name and documentation promise. Inside
@@ -80,7 +83,7 @@ final class SendMagicLinkController
         // endpoints, so disabling magic-link throttling would silently disable, say,
         // a second-factor flood guard as well.
         if ($config->resendEnabled()) {
-            $decision = $resendGuard->attempt(ResendKey::forRequest($email));
+            $decision = $resendGuard->attempt(ResendKey::forRequest($email, $tenants->current()));
 
             if (! $decision->allowed) {
                 return $this->resendThrottled($request, $decision);

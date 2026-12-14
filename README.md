@@ -59,7 +59,7 @@ The sign-in looks up the address it was given in lowercase, and the database's c
 - **Multiple guards** — sign in to an `admin` guard alongside `web`, on an allowlist that keeps guards un-enumerable, or let a resolver of your own choose the guard by host.
 - **"Stay signed in", if you offer it** — one switch puts an unchecked box on the confirmation screen and the code form. A ticked box keeps the person signed in past the session lifetime, through the two-factor handoff too; an accepted invitation never does.
 - **Bundled locales** — English, German, Spanish, French, Italian, Dutch and Portuguese, plus the `en-GB`, `en-US`, `pt-PT` and `pt-BR` regional variants under both spellings. Both spellings are shipped on purpose: Laravel's own documentation prescribes the underscore form (`pt_BR`), while the hyphenated language tag (`pt-BR`) is what a browser sends, and a file under only one of them is unreachable for a host that uses the other. A regional tag the package does not ship, such as `de-AT` or `fr-CA`, reads the bundle of its language.
-- **Styled screens, or none of ours** — the sign-in views render with [WireKit](https://wirekit.app) when it is installed, fall back to dependency-free Blade when it is not, and can be published and rewritten either way. Browser support follows WireKit's floor on the styled path and the browser's own defaults on the plain one; see the [documentation](https://docs.pushery.com/email-magic-link-for-laravel/#browser-support).
+- **Styled screens, or none of ours** — the sign-in views render with [WireKit](https://www.wirekit.app) when it is installed, fall back to dependency-free Blade when it is not, and can be published and rewritten either way. Browser support follows WireKit's floor on the styled path and the browser's own defaults on the plain one; see the [documentation](https://docs.pushery.com/email-magic-link-for-laravel/#browser-support).
 - **A sign-in eligibility gate** — one contract decides whether a suspended, dormant or never-verified account may be handed a session. The request form asks it before it issues anything, and every redemption asks it again, so a credential that left the building before the suspension does not outlive it. A refused account is answered exactly like an address nobody registered.
 - **Designed to fail closed** — tokens hashed at rest, nothing serialized into a token, a single race-free conditional claim, and responses that never reveal whether an account exists.
 
@@ -67,7 +67,7 @@ The sign-in looks up the address it was given in lowercase, and the database's c
 
 This package is built and maintained by [PUSHERY](https://www.pushery.com) — a Berlin-based studio building Laravel applications, SaaS products, and open-source tools.
 
-The sign-in screens render with [WireKit](https://wirekit.app), PUSHERY's open-source Livewire UI kit, when the application installs it. Browse the rest of our work at [pushery.com](https://www.pushery.com).
+The sign-in screens render with [WireKit](https://www.wirekit.app), PUSHERY's open-source Livewire UI kit, when the application installs it. Browse the rest of our work at [pushery.com](https://www.pushery.com).
 
 ## Security
 

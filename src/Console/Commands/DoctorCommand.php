@@ -71,16 +71,9 @@ final class DoctorCommand extends Command
             $this->info('No published config — this application uses the package defaults, so nothing can drift.');
             $this->line('  Publish one with: php artisan vendor:publish --tag=email-magic-link-config');
 
-            // Also on this path: a host with no published config has the same CSP
-            // question, and this branch returns before the report below.
-            $this->reportScriptNonce($config);
-            $this->reportLinkOrigin($app);
-            $this->reportPruneSchedule($app);
-            $this->reportStaleTokens($app);
-            $this->reportIssueLock($app);
-            $this->reportFallbackLocale($app);
-            $this->reportSetAsideEnvironment($app);
-            $this->reportRememberColumn($app);
+            // Also on this path: a host with no published config has the same questions
+            // about its application, and this branch returns before the report below.
+            $this->reportApplication($app, $config);
 
             return self::SUCCESS;
         }
@@ -125,6 +118,19 @@ final class DoctorCommand extends Command
             $this->info('Your published config matches this version key for key.');
         }
 
+        $this->reportApplication($app, $config);
+
+        // Reporting, never gating: this runs in a deploy pipeline and a drifted
+        // config is a thing to read, not a thing to fail a release on. `unknown`
+        // in particular is often a deliberate leftover during a staged upgrade.
+        return self::SUCCESS;
+    }
+
+    /**
+     * The findings about the application around the config, the same with a published file and without one.
+     */
+    private function reportApplication(Application $app, Repository $config): void
+    {
         $this->reportScriptNonce($config);
         $this->reportLinkOrigin($app);
         $this->reportPruneSchedule($app);
@@ -133,11 +139,6 @@ final class DoctorCommand extends Command
         $this->reportFallbackLocale($app);
         $this->reportSetAsideEnvironment($app);
         $this->reportRememberColumn($app);
-
-        // Reporting, never gating: this runs in a deploy pipeline and a drifted
-        // config is a thing to read, not a thing to fail a release on. `unknown`
-        // in particular is often a deliberate leftover during a staged upgrade.
-        return self::SUCCESS;
     }
 
     /**

@@ -9,8 +9,13 @@ use EmailMagicLink\Events\InvitationRejected;
 use EmailMagicLink\Exceptions\InvitationsMisconfiguredException;
 use EmailMagicLink\Http\Controllers\Concerns\RejectsGenerically;
 use EmailMagicLink\Models\Invitation;
+use EmailMagicLink\Stores\FindsAcceptedInvitations;
+use EmailMagicLink\Support\AccountAddress;
 use EmailMagicLink\Support\ClaimFailure;
 use EmailMagicLink\Support\MagicLinkConfig;
+use EmailMagicLink\Support\NormalizedEmail;
+use Illuminate\Auth\AuthManager;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -45,6 +50,7 @@ final readonly class ShowInvitationController
         private MagicLinkConfig $config,
         private Factory $views,
         private InvitationStore $store,
+        private AuthManager $auth,
     ) {}
 
     public function __invoke(Request $request, #[SensitiveParameter] string $token): Response|View
@@ -58,7 +64,8 @@ final readonly class ShowInvitationController
         $result = $this->store->peek($token);
 
         if (! $result->successful || ! $result->invitation instanceof Invitation) {
-            return $this->refuse($request, $result->failure ?? ClaimFailure::NotFound);
+            return $this->onwardForTheInvitedPerson($token, $result->failure)
+                ?? $this->refuse($request, $result->failure ?? ClaimFailure::NotFound);
         }
 
         // An invitation on a guard the operator has since closed is dead, and its screen
@@ -90,6 +97,31 @@ final readonly class ShowInvitationController
             'scope' => $result->invitation->scope,
             'expiresAt' => $result->invitation->expires_at,
         ]);
+    }
+
+    /**
+     * The page an accepted invitation leads to, for the person it invited who opens its link again,
+     * signed in under its guard. Only a session of that address gets it, so it tells nobody else
+     * whether the link was ever real; everyone else gets null, and with it the refusal.
+     */
+    private function onwardForTheInvitedPerson(#[SensitiveParameter] string $token, ?ClaimFailure $failure): ?Response
+    {
+        if ($failure !== ClaimFailure::AlreadyConsumed || ! $this->store instanceof FindsAcceptedInvitations) {
+            return null;
+        }
+
+        $invitation = $this->store->accepted($token);
+
+        if (! $invitation instanceof Invitation || ! in_array($invitation->guard, $this->config->allowedGuards(), true)) {
+            return null;
+        }
+
+        $user = $this->auth->guard($invitation->guard)->user();
+        $address = $user instanceof Authenticatable ? AccountAddress::of($user) : null;
+
+        return $address !== null && NormalizedEmail::from($address) === $invitation->email
+            ? redirect()->to($this->config->invitationRedirectTo())
+            : null;
     }
 
     private function refuse(Request $request, ClaimFailure $reason): Response

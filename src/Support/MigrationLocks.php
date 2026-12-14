@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace EmailMagicLink\Support;
 
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\MigrationEnded;
+use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Support\Facades\Schema;
-use stdClass;
 use WeakMap;
 
 /**
@@ -28,7 +29,9 @@ use WeakMap;
  * session had before is put back when the migration ends. MariaDB, which Laravel names a driver of
  * its own, keeps the same setting and takes the same bound. A later migration of the same run, the
  * application's own included, and the seeders of `migrate --seed` then wait as long as they did
- * without it. Under `migrate --pretend` nothing runs, so nothing is read and nothing is put back.
+ * without it. A migration that throws never announces its end, so the value also goes back when the
+ * next migration starts and when the command ends. Under `migrate --pretend` nothing runs, so nothing
+ * is read and nothing is put back.
  * SQLite takes no such locks.
  *
  * Internal: no migration this package publishes calls it. The first one that does makes it public
@@ -39,12 +42,25 @@ use WeakMap;
 final class MigrationLocks
 {
     /**
-     * The MySQL and MariaDB connections whose session waits for the end of a migration to get its lock
-     * wait back, each with the mark of the one listener that puts it back.
+     * The event the console announces at the end of a command, by name: this package does not require
+     * the console component, and where it is not installed the event never comes.
+     */
+    private const string COMMAND_FINISHED = 'Illuminate\\Console\\Events\\CommandFinished';
+
+    /**
+     * The MySQL and MariaDB connections whose session waits to get its lock wait back, each with the
+     * value it had before the bound.
      *
-     * @var WeakMap<Connection, stdClass>|null
+     * @var WeakMap<Connection, int>|null
      */
     private static ?WeakMap $restoring = null;
+
+    /**
+     * The dispatchers the one listener that puts the lock waits back is registered on.
+     *
+     * @var WeakMap<Dispatcher, true>|null
+     */
+    private static ?WeakMap $listening = null;
 
     public static function bound(): void
     {
@@ -66,13 +82,14 @@ final class MigrationLocks
     }
 
     /**
-     * Put the session's lock wait back once the migration that bounds it ends.
+     * Put the session's lock wait back once the migration that bounds it is over.
      *
-     * Laravel announces that end with MigrationEnded, after up() or down() returns and on the same
-     * connection. The value is read once per migration: a second call in the same migration would
-     * read the bound itself, so it finds a restore already waiting and leaves it alone. A listener
-     * acts once, for its own mark, and is idle afterwards, so the end of the next migration never
-     * puts back a value an earlier one read.
+     * Laravel announces the end of a migration with MigrationEnded, after up() or down() returns and on
+     * the same connection, and announces nothing for one that throws. So the value goes back at the end
+     * of the migration, at the start of the next one and at the end of the command, whichever comes
+     * first, and once. It is read once per migration: a second call in the same migration would read the
+     * bound itself, so it finds a restore already waiting and leaves it alone, and so does the first call
+     * after a migration that threw, whose restore still holds the value from before.
      */
     private static function restoreWhenTheMigrationEnds(Connection $connection): void
     {
@@ -89,21 +106,50 @@ final class MigrationLocks
             return;
         }
 
-        $mark = new stdClass;
-        $restoring[$connection] = $mark;
+        $restoring[$connection] = (int) $previous;
 
-        $events->listen(MigrationEnded::class, static function () use ($connection, $restoring, $mark, $previous): void {
-            if (! $restoring->offsetExists($connection)) {
-                return;
+        self::listenOn($events);
+    }
+
+    /**
+     * One listener per dispatcher, however many migrations bound the lock wait.
+     */
+    private static function listenOn(Dispatcher $events): void
+    {
+        $listening = self::$listening ??= new WeakMap;
+
+        if (isset($listening[$events])) {
+            return;
+        }
+
+        $listening[$events] = true;
+
+        $events->listen(
+            [MigrationEnded::class, MigrationStarted::class, self::COMMAND_FINISHED],
+            static function () use ($events): void {
+                self::putBack($events);
+            },
+        );
+    }
+
+    /**
+     * Give each connection of this dispatcher that waits for it its lock wait back.
+     */
+    private static function putBack(Dispatcher $events): void
+    {
+        $restoring = self::$restoring ??= new WeakMap;
+        $waiting = [];
+
+        foreach ($restoring as $connection => $previous) {
+            if ($connection->getEventDispatcher() === $events) {
+                $waiting[] = [$connection, $previous];
             }
+        }
 
-            if ($restoring[$connection] !== $mark) {
-                return;
-            }
-
+        foreach ($waiting as [$connection, $previous]) {
             unset($restoring[$connection]);
 
-            $connection->statement('SET SESSION lock_wait_timeout = ?', [(int) $previous]);
-        });
+            $connection->statement('SET SESSION lock_wait_timeout = ?', [$previous]);
+        }
     }
 }

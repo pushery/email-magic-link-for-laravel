@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace EmailMagicLink\Stores;
 
 use Carbon\CarbonInterface;
+use EmailMagicLink\Contracts\TenantScope;
 use EmailMagicLink\Contracts\TokenStore;
 use EmailMagicLink\Models\MagicLinkToken;
 use EmailMagicLink\Support\ClaimFailure;
@@ -12,6 +13,7 @@ use EmailMagicLink\Support\ClaimResult;
 use EmailMagicLink\Support\IssuanceLock;
 use EmailMagicLink\Support\IssuedToken;
 use EmailMagicLink\Support\MagicLinkConfig;
+use EmailMagicLink\Support\NoTenantScope;
 use EmailMagicLink\Support\PurgeChunkIsolation;
 use EmailMagicLink\Support\TokenHasher;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -47,6 +49,7 @@ final readonly class DefaultTokenStore implements TokenStore
         private MagicLinkConfig $config,
         private TokenHasher $hasher,
         private IssuanceLock $lock,
+        private TenantScope $tenants = new NoTenantScope,
     ) {}
 
     public function issue(Authenticatable $user, string $guard, string $channel, ?int $maxUses = null, #[SensitiveParameter] ?string $passphrase = null): IssuedToken
@@ -57,9 +60,10 @@ final readonly class DefaultTokenStore implements TokenStore
         // issues each invalidate what they can see and then both insert, on any engine,
         // because write() revokes before it inserts and holds no transaction. A link is
         // deliberately allowed to coexist with earlier live links, so there is nothing to
-        // serialize and nothing to pay for.
+        // serialize and nothing to pay for. The account's id is unique within its scope, so the
+        // lock carries the scope, and two accounts with one id in two scopes do not wait on each other.
         return $channel === 'code'
-            ? $this->lock->run('code', $userId, $guard, fn (): IssuedToken => $this->write($userId, $guard, $channel, $maxUses, $passphrase))
+            ? $this->lock->run('code', $userId, $guard, fn (): IssuedToken => $this->write($userId, $guard, $channel, $maxUses, $passphrase), $this->tenants->current())
             : $this->write($userId, $guard, $channel, $maxUses, $passphrase);
     }
 

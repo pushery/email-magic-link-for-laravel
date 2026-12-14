@@ -51,7 +51,9 @@ final class TableLookup
      * The table name with the schema a query on the connection finds it in, for the schema
      * builder's column and index lookups: `public.users` where the `search_path` resolves `users`
      * to `public`. The name comes back unchanged on every other driver, when it names its schema
-     * already, and for a table no query finds.
+     * already, and for a table no query finds. A view, a sequence or an index of that name is no
+     * table, as exists() counts one, so its name comes back unchanged too, and a lookup or an ALTER
+     * meant for a table never reaches it.
      */
     public static function qualified(string $table, ?string $connection = null): string
     {
@@ -62,7 +64,7 @@ final class TableLookup
         }
 
         $schema = $database->scalar(
-            'select n.nspname from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.oid = to_regclass(?)',
+            "select n.nspname from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.oid = to_regclass(?) and c.relkind in ('r', 'p')",
             [$database->getQueryGrammar()->wrapTable($table)],
         );
 

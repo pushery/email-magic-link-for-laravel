@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\Schema;
  * Invitation::openIn() asks for the invitations of one scope that are neither accepted nor revoked, oldest first.
  * The index leads with the scope, then the two moments that close an invitation, then the order. So the open rows
  * of a scope sit together, already sorted, however many closed ones the scope has gathered, and a page of them is
- * read in index order. A partial index would be smaller on PostgreSQL, but MySQL 8.4 has none, and the purge indexes
- * already chose one schema for both engines over a size win on one.
+ * read in index order on MySQL. The planner of PostgreSQL does not take `accepted_at IS NULL` as a fixed value and sorts
+ * the open rows instead, so 0001_01_01_000008 puts a partial index in this one's place there.
  *
  * Its name is written out, because the name Laravel derives from five columns runs past the 64 characters MySQL
  * allows. It is built the way Laravel builds a derived one: with the table prefix in front where the connection

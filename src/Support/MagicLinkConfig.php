@@ -342,6 +342,13 @@ final readonly class MagicLinkConfig
         return is_string($identity) && $identity !== '' ? $identity : null;
     }
 
+    public function tenantScope(): ?string
+    {
+        $scope = $this->repository()->get('email-magic-link.tenant_scope');
+
+        return is_string($scope) && $scope !== '' ? $scope : null;
+    }
+
     /**
      * @return class-string<MagicLinkNotification>
      */
@@ -983,6 +990,18 @@ final readonly class MagicLinkConfig
     public function lockStore(): ?string
     {
         $store = $this->repository()->get('email-magic-link.lock_store');
+
+        return is_string($store) && $store !== '' ? $store : null;
+    }
+
+    /**
+     * The cache store the note of a sign-in made a moment ago stands in, or null for the default one.
+     *
+     * A name of its own lets the note outlive a `cache:clear` of the default store, which a deploy often runs.
+     */
+    public function stateStore(): ?string
+    {
+        $store = $this->repository()->get('email-magic-link.state_store');
 
         return is_string($store) && $store !== '' ? $store : null;
     }

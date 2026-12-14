@@ -15,7 +15,7 @@ use SensitiveParameter;
  * Retired keys are carried alongside the current one, because the hash is what finds a
  * row. Laravel supports rotating `APP_KEY` gently -- the new key signs, the listed
  * previous ones still verify -- and this package's link signatures honor that list.
- * Its hashes honor it too: otherwise a rotation would quietly orphan every live token.
+ * Its hashes honor it too: otherwise a rotation would orphan every live token.
  * A fifteen-minute sign-in link barely notices, but an invitation lives seven days by
  * default, and every open one would come back as the same generic refusal an unknown
  * token gets, with nothing telling the operator or the invited person.

@@ -38,7 +38,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Signing in happens after the commit and goes through the same authenticator
  * singleton a magic link uses, which the Fortify bridge decorates. So an invited
  * person Fortify considers two-factor-enabled lands in Fortify's challenge instead
- * of being quietly signed in -- which the package gets for free precisely because
+ * of being signed in without the second factor -- which the package gets for free precisely because
  * the host does not call Auth::login() itself.
  *
  * The signature is verified here rather than by the `signed` middleware, for the same
@@ -120,7 +120,8 @@ final readonly class AcceptInvitationController
         event(new InvitationAccepted($accepted, $user, $request));
 
         // Noted under the session the request arrived with, which signing in is about to replace.
-        app(CompletedSignIns::class)->remember($request, 'invitation|'.$token, $user, $accepted->guard, false);
+        $signIns = app(CompletedSignIns::class);
+        $note = $signIns->remember($request, 'invitation|'.$token, $user, $accepted->guard, false);
 
         if (! $user instanceof Authenticatable) {
             // The handler accepted without producing a session -- which is what you want
@@ -128,7 +129,12 @@ final readonly class AcceptInvitationController
             return redirect()->to($this->config->invitationRedirectTo());
         }
 
-        return app(MagicLinkAuthenticator::class)->authenticate($request, $user, $accepted->guard, false);
+        $response = app(MagicLinkAuthenticator::class)->authenticate($request, $user, $accepted->guard, false);
+
+        // And under the session signing in left, which a second click carries once the answer to the first arrived.
+        $signIns->carry($request, 'invitation|'.$token, $note);
+
+        return $response;
     }
 
     /**
@@ -159,14 +165,16 @@ final readonly class AcceptInvitationController
     }
 
     /**
-     * Answer a refused acceptance as the one it repeats, where this session accepted the invitation a moment ago.
+     * Answer a refused acceptance as the one it repeats, where this session accepted the invitation a moment ago, or
+     * is the session that acceptance left.
      *
      * An acceptance that signed nobody in is answered with the same redirect, and one that signed a person in signs them
      * in again through the same authenticator. Nothing is accepted twice: the host's handler is not asked again.
      */
     private function repeatedAcceptance(Request $request, #[SensitiveParameter] string $credential): ?Response
     {
-        $note = app(CompletedSignIns::class)->repeated($request, $credential);
+        $signIns = app(CompletedSignIns::class);
+        $note = $signIns->repeated($request, $credential);
 
         if ($note === null) {
             return null;
@@ -178,7 +186,16 @@ final readonly class AcceptInvitationController
 
         $user = $this->auth->createUserProvider($this->config->providerForGuard($note['guard']))?->retrieveById($note['user']);
 
-        return $user instanceof Authenticatable ? app(MagicLinkAuthenticator::class)->authenticate($request, $user, $note['guard'], false) : null;
+        if (! $user instanceof Authenticatable) {
+            return null;
+        }
+
+        $response = app(MagicLinkAuthenticator::class)->authenticate($request, $user, $note['guard'], false);
+
+        // Signing in again replaced the session as well, and the next click carries the one it left, within the same minute.
+        $signIns->carry($request, $credential, $note);
+
+        return $response;
     }
 
     private function refuse(Request $request, ClaimFailure $reason): Response

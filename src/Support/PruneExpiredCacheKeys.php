@@ -10,6 +10,7 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Date;
+use RuntimeException;
 
 /**
  * Deletes the expired entries this package keeps in a database, a file or a storage cache store.
@@ -273,22 +274,88 @@ final readonly class PruneExpiredCacheKeys
      *
      * The store keeps a key in a file named by its hash, two directories below its own, and writes
      * the moment it expires as the first ten characters. A key that never expires carries
-     * 9999999999 and stays.
+     * 9999999999 and stays. A file laid out otherwise is not the store's and stays as well.
+     *
+     * The store deletes an expired file when it reads one, and the pruner of another package may walk
+     * the same directory at the same minute, so a file listed here can be gone by the time it is read
+     * or deleted. Such a file is passed over; one that is still there and cannot be read or deleted
+     * stops the prune.
      */
     private function pruneFiles(string $directory): int
     {
         $now = Date::now()->getTimestamp();
         $deleted = 0;
 
-        foreach (glob($directory.'/*/*/*', GLOB_NOSORT) ?: [] as $path) {
-            $expiration = is_file($path) ? (string) file_get_contents($path, length: 10) : '';
+        foreach ($this->filesOfTheStore($directory) as $path) {
+            $expiration = @file_get_contents($path, length: 10);
 
-            if (preg_match('/\A\d{10}\z/', $expiration) === 1 && (int) $expiration <= $now && unlink($path)) {
+            if ($expiration === false) {
+                $this->passOverAFileThatWent($path, 'read');
+
+                continue;
+            }
+
+            if (preg_match('/\A\d{10}\z/', $expiration) !== 1 || (int) $expiration > $now) {
+                continue;
+            }
+
+            if (@unlink($path)) {
                 $deleted++;
+            } else {
+                $this->passOverAFileThatWent($path, 'deleted');
             }
         }
 
         return $deleted;
+    }
+
+    /**
+     * The files a file store keeps in its directory: two directories named by the first four
+     * characters of the hash of a key, and the file by the whole hash. The directory is walked rather
+     * than handed to glob(), so a path that holds `[`, `*` or `?` finds its files as any other does.
+     *
+     * @return list<string>
+     */
+    private function filesOfTheStore(string $directory): array
+    {
+        $files = [];
+
+        foreach ($this->namesIn($directory, '/\A[0-9a-f]{2}\z/') as $first) {
+            foreach ($this->namesIn($directory.'/'.$first, '/\A[0-9a-f]{2}\z/') as $second) {
+                foreach ($this->namesIn($directory.'/'.$first.'/'.$second, '/\A'.$first.$second.'[0-9a-f]{36}\z/') as $file) {
+                    $files[] = $directory.'/'.$first.'/'.$second.'/'.$file;
+                }
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * The entries of a directory whose names match the pattern, none where the directory is gone.
+     *
+     * @return list<string>
+     */
+    private function namesIn(string $directory, string $pattern): array
+    {
+        $names = is_dir($directory) ? @scandir($directory) : false;
+
+        if ($names === false) {
+            return [];
+        }
+
+        return array_values(array_filter($names, static fn (string $name): bool => preg_match($pattern, $name) === 1));
+    }
+
+    /**
+     * Pass over a file that went between its listing and the read or the delete, and stop at one that
+     * is still there: that is a failure, not a race with the store.
+     */
+    private function passOverAFileThatWent(string $path, string $what): void
+    {
+        if (file_exists($path)) {
+            throw new RuntimeException("The cache file {$path} could not be {$what}.");
+        }
     }
 
     /**
@@ -308,8 +375,20 @@ final readonly class PruneExpiredCacheKeys
         $deleted = 0;
 
         foreach ($filesystem->allFiles($directory) as $path) {
-            if (preg_match($owned, $path) === 1 && $this->expiredOnDisk($filesystem, $path, $now) && $filesystem->delete($path)) {
-                $deleted++;
+            if (preg_match($owned, $path) !== 1) {
+                continue;
+            }
+
+            try {
+                if ($this->expiredOnDisk($filesystem, $path, $now) && $filesystem->delete($path)) {
+                    $deleted++;
+                }
+            } catch (RuntimeException $failure) {
+                // A disk that throws reports a file the store or another prune removed since the
+                // listing as one it could not read or delete. One that is still there is a failure.
+                if ($filesystem->exists($path)) {
+                    throw $failure;
+                }
             }
         }
 

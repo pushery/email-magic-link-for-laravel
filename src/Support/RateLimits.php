@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EmailMagicLink\Support;
 
+use EmailMagicLink\Contracts\TenantScope;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Container\Container;
@@ -20,6 +21,10 @@ use Illuminate\Http\Request;
  * that is the whole point of the third one: a shared prefix is a shared budget,
  * so viewing an invitation would spend the allowance accepting one needs -- and
  * behind one egress address, everyone else's too.
+ *
+ * A bucket of an address carries the scope of the request, as TenantScope names
+ * it, so requests for an address in one tenant leave its budget in another alone.
+ * A bucket of a source or of a token does not: both are the same in every scope.
  */
 final readonly class RateLimits
 {
@@ -77,7 +82,7 @@ final readonly class RateLimits
             //
             // The source is still counted as a source, an IPv6 address by its /64, which a host
             // can send from as a whole (ClientSource). The same source keeps the same bucket.
-            Limit::perMinutes($limit['per_minutes'], $limit['max'])->by('eml:req:email:'.KeyedDigest::of($email)),
+            Limit::perMinutes($limit['per_minutes'], $limit['max'])->by('eml:req:email:'.$this->addressInScope($email)),
             Limit::perMinutes($limit['per_minutes'], $limit['max'])->by('eml:req:ip:'.KeyedDigest::of(ClientSource::of($request->ip()))),
         ];
     }
@@ -127,6 +132,17 @@ final readonly class RateLimits
 
         $email = $request->input('email');
 
-        return KeyedDigest::of(is_string($email) ? NormalizedEmail::from($email) : '');
+        return $this->addressInScope(is_string($email) ? NormalizedEmail::from($email) : '');
+    }
+
+    /**
+     * The keyed hash of a normalized address, with the keyed hash of the request's scope after it where it has one.
+     * Without a scope the bucket is the one every release before TenantScope named.
+     */
+    private function addressInScope(string $address): string
+    {
+        $tenant = $this->app->make(TenantScope::class)->current();
+
+        return $tenant === '' ? KeyedDigest::of($address) : KeyedDigest::of($address).':'.KeyedDigest::of($tenant);
     }
 }

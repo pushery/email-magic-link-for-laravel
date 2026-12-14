@@ -17,7 +17,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
  * endpoints resolve a user by address today and both already branch on null, so
  * neither has to learn about eligibility; a third added later inherits the gate
  * instead of forgetting it, and a host that binds its own UserLookup is covered
- * too rather than quietly bypassing it.
+ * too instead of slipping past it.
  *
  * Null rather than an exception, because the issuing endpoint's whole design is
  * to answer identically whether or not an address resolves, down to the timing.

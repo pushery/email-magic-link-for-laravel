@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
  * carries (NBSP, zero-width space, BOM), which PHP's trim() leaves in place. Under
  * the framework's default middleware stack the input already arrived trimmed that
  * way, so the two spellings only diverged for a host that removed TrimStrings --
- * and then quietly, into a key that matched nothing.
+ * and then without an error, into a key that matched nothing.
  */
 final class NormalizedEmail
 {

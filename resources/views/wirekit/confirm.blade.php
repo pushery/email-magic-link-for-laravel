@@ -27,7 +27,7 @@
 
                 {{-- A form whose controls inherit the announcement policy: off while a summary of the
                      host's carries the errors, and WireKit's own setting otherwise. --}}
-                <x-wirekit::form :announce-errors="$emlErrorsView !== null ? false : null" method="POST" action="{{ $action }}" data-email-magic-link-form="confirm">
+                <x-wirekit::form :announce-errors="$emlErrorsView !== null ? false : null" submit-once method="POST" action="{{ $action }}" data-email-magic-link-form="confirm">
                     <x-wirekit::stack>
                         @csrf
                         @if ($requiresPassphrase ?? false)

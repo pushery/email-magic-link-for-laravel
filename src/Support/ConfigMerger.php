@@ -14,7 +14,7 @@ namespace EmailMagicLink\Support;
  * warning, the feature runs on `null` instead of its default.
  *
  * Measured on a real upgrade (0.6 → 0.17): `routes.intended` (added 0.7.0) stayed
- * null instead of true, so the intended-redirect was quietly off, and `ui.styles`
+ * null instead of true, so the intended-redirect was off, and `ui.styles`
  * (added 0.15.0) stayed null instead of `[]`, so code iterating it got null.
  *
  * ## Why not array_merge_recursive

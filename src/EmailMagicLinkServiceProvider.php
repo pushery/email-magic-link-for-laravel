@@ -21,6 +21,7 @@ use EmailMagicLink\Contracts\MailIdentity;
 use EmailMagicLink\Contracts\ResendGuard;
 use EmailMagicLink\Contracts\ScriptNonce;
 use EmailMagicLink\Contracts\SignInEligibility;
+use EmailMagicLink\Contracts\TenantScope;
 use EmailMagicLink\Contracts\TokenStore;
 use EmailMagicLink\Contracts\UserLookup;
 use EmailMagicLink\Eligibility\AlwaysEligible;
@@ -45,6 +46,7 @@ use EmailMagicLink\Support\InvitationGuard;
 use EmailMagicLink\Support\IssuanceLock;
 use EmailMagicLink\Support\LanguageFallbackLoader;
 use EmailMagicLink\Support\MagicLinkConfig;
+use EmailMagicLink\Support\NoTenantScope;
 use EmailMagicLink\Support\PruneExpiredCacheKeys;
 use EmailMagicLink\Support\RateLimits;
 use EmailMagicLink\Support\TokenHasher;
@@ -195,6 +197,12 @@ final class EmailMagicLinkServiceProvider extends ServiceProvider
             return $this->resolveContract($app, MailIdentity::class, $custom, DefaultMailIdentity::class);
         });
 
+        $this->app->singleton(TenantScope::class, function (Application $app): TenantScope {
+            $custom = $app->make(MagicLinkConfig::class)->tenantScope();
+
+            return $this->resolveContract($app, TenantScope::class, $custom, NoTenantScope::class);
+        });
+
         $this->app->singleton(InvalidLinkResponder::class, function (Application $app): InvalidLinkResponder {
             $custom = $app->make(MagicLinkConfig::class)->invalidLinkResponderClass();
 
@@ -269,9 +277,9 @@ final class EmailMagicLinkServiceProvider extends ServiceProvider
             $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         }
 
-        // Before the master switch: a count written while the package ran expires on its own clock, and the
-        // pruner clears it whether the package is on or off by then.
-        $this->handTheResendCountsToThePruner();
+        // Before the master switch: a count or a note written while the package ran expires on its own clock, and
+        // the pruner clears it whether the package is on or off by then.
+        $this->handTheStoresToThePruner();
 
         // Decided at boot so published config is in force (the authenticator is
         // only resolved at request time, after this wrapping is applied).
@@ -305,16 +313,22 @@ final class EmailMagicLinkServiceProvider extends ServiceProvider
     }
 
     /**
-     * The resend guard keeps its counts under `eml:resend:` in the store `resend.store` names, which can be
-     * one beside the default store. The pruner reads that store and that prefix as well, read when the pruner
-     * is resolved, so an expired count goes as an expired key of the package does.
+     * The resend guard keeps its counts under `eml:resend:` in the store `resend.store` names, and a sign-in leaves
+     * its note under `email-magic-link:` in the store `state_store` names. Either can be a store beside the default
+     * store. The pruner reads both stores, read when the pruner is resolved, so an expired count or note goes as an
+     * expired key of the package does. It reads `email-magic-link:` in every store, so the store of the notes is
+     * named without a prefix of its own.
      */
-    private function handTheResendCountsToThePruner(): void
+    private function handTheStoresToThePruner(): void
     {
-        $this->app->when(PruneExpiredCacheKeys::class)->needs('$also')->give(static fn (Application $app): array => [[
-            'store' => $app->make(MagicLinkConfig::class)->resendStore(),
-            'keys' => [DefaultResendGuard::CACHE_PREFIX],
-        ]]);
+        $this->app->when(PruneExpiredCacheKeys::class)->needs('$also')->give(static function (Application $app): array {
+            $config = $app->make(MagicLinkConfig::class);
+
+            return [
+                ['store' => $config->resendStore(), 'keys' => [DefaultResendGuard::CACHE_PREFIX]],
+                ['store' => $config->stateStore(), 'keys' => []],
+            ];
+        });
     }
 
     /**

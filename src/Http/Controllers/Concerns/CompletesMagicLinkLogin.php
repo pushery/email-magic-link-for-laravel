@@ -7,6 +7,7 @@ namespace EmailMagicLink\Http\Controllers\Concerns;
 use EmailMagicLink\Contracts\MagicLinkAuthenticator;
 use EmailMagicLink\Contracts\ResendGuard;
 use EmailMagicLink\Contracts\SignInEligibility;
+use EmailMagicLink\Contracts\TenantScope;
 use EmailMagicLink\Events\MagicLinkConsumptionFailed;
 use EmailMagicLink\Events\MagicLinkVerified;
 use EmailMagicLink\Models\MagicLinkToken;
@@ -79,21 +80,29 @@ trait CompletesMagicLinkLogin
 
         // Noted under the session the request arrived with, which signing in is about to replace, so the second request
         // of a double click is answered as this one rather than with the refusal of a spent credential.
-        app(CompletedSignIns::class)->remember($request, $credential, $user, $token->guard, $remember);
+        $signIns = app(CompletedSignIns::class);
+        $note = $signIns->remember($request, $credential, $user, $token->guard, $remember);
 
-        return app(MagicLinkAuthenticator::class)->authenticate($request, $user, $token->guard, $remember);
+        $response = app(MagicLinkAuthenticator::class)->authenticate($request, $user, $token->guard, $remember);
+
+        // And under the session signing in left, which a second click carries once the answer to the first arrived.
+        $signIns->carry($request, $credential, $note);
+
+        return $response;
     }
 
     /**
      * Sign the person in again where a refused request repeats a sign-in this session made a moment ago.
      *
-     * The second request of a double click carries the session the first one replaced, and the credential the first one
-     * spent. It is answered as the first was, through the same authenticator, so a second factor is still asked for.
-     * The account is read and its eligibility asked again, and a request that repeats no sign-in gets null.
+     * The second request of a double click carries the session the first one replaced, and a second click after the
+     * answer to the first arrived carries the session the first one left; both carry the credential the first one
+     * spent. Either is answered as the first was, through the same authenticator, so a second factor is still asked
+     * for. The account is read and its eligibility asked again, and a request that repeats no sign-in gets null.
      */
     protected function repeatedLogin(Request $request, #[SensitiveParameter] string $credential): ?Response
     {
-        $note = app(CompletedSignIns::class)->repeated($request, $credential);
+        $signIns = app(CompletedSignIns::class);
+        $note = $signIns->repeated($request, $credential);
 
         if ($note === null) {
             return null;
@@ -107,7 +116,12 @@ trait CompletesMagicLinkLogin
             return null;
         }
 
-        return app(MagicLinkAuthenticator::class)->authenticate($request, $user, $note['guard'], $note['remember']);
+        $response = app(MagicLinkAuthenticator::class)->authenticate($request, $user, $note['guard'], $note['remember']);
+
+        // Signing in again replaced the session as well, and the next click carries the one it left, within the same minute.
+        $signIns->carry($request, $credential, $note);
+
+        return $response;
     }
 
     protected function resolveUser(MagicLinkToken $token): ?Authenticatable
@@ -124,14 +138,15 @@ trait CompletesMagicLinkLogin
      * design), so this resets by the user's present email. In the ordinary case
      * that is the address the cooldown was armed on; if the user changed it
      * between requesting and verifying, the old key ages out on its own —
-     * a harmless miss, never an error, and it clears no one else's state.
+     * a harmless miss, never an error, and it clears no one else's state. The
+     * key carries the scope of this request, as the request endpoint's did.
      */
     protected function resetResendCooldown(Authenticatable $user): void
     {
         $email = data_get($user, 'email');
 
         if (is_string($email) && $email !== '') {
-            app(ResendGuard::class)->reset(ResendKey::forRequest($email));
+            app(ResendGuard::class)->reset(ResendKey::forRequest($email, app(TenantScope::class)->current()));
         }
     }
 

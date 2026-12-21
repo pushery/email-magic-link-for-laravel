@@ -78,12 +78,13 @@ final class InstallCommand extends Command
         $this->line('     does not know about yet:');
         $this->line('       php artisan email-magic-link:doctor');
         $this->newLine();
-        $this->line('The migrations are loaded automatically; publish them with');
-        $this->line('  php artisan vendor:publish --tag=email-magic-link-migrations');
-        $this->line('only if you need to customize them. Once a published copy exists the bundled');
-        $this->line('files are no longer loaded, so nothing runs twice. If you rename the copy, call');
-        $this->line('EmailMagicLinkServiceProvider::ignoreMigrations(tablesExist: true) in a service provider,');
-        $this->line('so a scheduled purge keeps running.');
+        $this->line('The migrations are loaded automatically. To keep the tables in migrations of');
+        $this->line('your own, copy the files from');
+        $this->line('  vendor/pushery/email-magic-link-for-laravel/database/migrations');
+        $this->line('into database/migrations under their own names. Once such a copy exists the');
+        $this->line('bundled files are no longer loaded, so nothing runs twice. If you rename the');
+        $this->line('copy, call EmailMagicLinkServiceProvider::ignoreMigrations(tablesExist: true)');
+        $this->line('in a service provider, so a scheduled purge keeps running.');
 
         return self::SUCCESS;
     }

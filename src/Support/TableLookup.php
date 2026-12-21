@@ -16,10 +16,10 @@ use Illuminate\Support\Facades\DB;
  * query reads, and no columns or indexes for it either. Every other driver already answers the
  * way its queries do.
  *
- * Part of the public API, because a migration this package publishes may call it. Once published, a
- * migration runs in the host's own namespace, and a host that analyzes its migrations reads every call
- * there into a class the package marks internal as an error it cannot fix without editing a published
- * file.
+ * Part of the public API, because a migration of this package may call it. A host that keeps the tables
+ * in migrations of its own copies the file, the copy runs in the host's own namespace, and a host that
+ * analyzes its migrations reads every call there into a class the package marks internal as an error it
+ * cannot fix without editing the copy.
  */
 final class TableLookup
 {

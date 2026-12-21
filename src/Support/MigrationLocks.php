@@ -34,8 +34,9 @@ use WeakMap;
  * is read and nothing is put back.
  * SQLite takes no such locks.
  *
- * Internal: no migration this package publishes calls it. The first one that does makes it public
- * again, because a published migration runs in the host's own namespace.
+ * Internal: no migration of this package calls it. The first one that does makes it public again,
+ * because a host that keeps the tables in migrations of its own copies the file, and the copy
+ * runs in the host's own namespace.
  *
  * @internal
  */

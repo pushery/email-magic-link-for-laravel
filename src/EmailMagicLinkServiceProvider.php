@@ -77,7 +77,7 @@ final class EmailMagicLinkServiceProvider extends ServiceProvider
 
     /**
      * Whether the bundled migration is registered automatically. Disable it
-     * with self::ignoreMigrations() when publishing and managing it yourself.
+     * with self::ignoreMigrations() to keep the tables in migrations of the host app instead.
      */
     public static bool $runsMigrations = true;
 
@@ -490,13 +490,15 @@ final class EmailMagicLinkServiceProvider extends ServiceProvider
     }
 
     /**
-     * Whether the application already holds a published copy of the bundled migrations.
+     * Whether the application already holds a copy of the bundled migrations.
      *
-     * publishesMigrations() gives each copy a fresh date prefix, so the copy and the
-     * bundled file are two migrations by name for one table, and `migrate` on a fresh
-     * database fails on the second CREATE with a message that names the table, not
-     * the cause. A host that renames its copy is expected to call ignoreMigrations(); this is
-     * the belt for the one that did not read that sentence. One readdir at boot.
+     * The publish tag of an earlier release gave each copy a fresh date prefix, so such a
+     * copy and the bundled file are two migrations by name for one table, and `migrate` on a
+     * fresh database fails on the second CREATE with a message that names the table, not
+     * the cause. A copy under the bundled file's own name is the same migration, and the
+     * glob finds it as well. A host that renames its copy is expected to call
+     * ignoreMigrations(); this is the belt for the one that did not read that sentence. One
+     * readdir at boot.
      */
     private function migrationsArePublished(): bool
     {
@@ -562,27 +564,16 @@ final class EmailMagicLinkServiceProvider extends ServiceProvider
             // umbrella tag `email-magic-link`. The umbrella is a convenience, not the
             // only way: `vendor:publish --tag` takes several tags, and `--provider`
             // publishes every group of a provider, tagged or not. But one tag is easier
-            // to remember than four, and a group added later joins it without the
+            // to remember than three, and a group added later joins it without the
             // consumer having to learn its name.
+            //
+            // The migrations have no group: they run from the package. A host that keeps
+            // the tables in migrations of its own copies the files from the package under
+            // their own names, and boot() stops loading the bundled files once such a copy
+            // exists. See migrationsArePublished().
             $this->publishes([
                 __DIR__.'/../config/email-magic-link.php' => config_path('email-magic-link.php'),
             ], ['email-magic-link-config', 'email-magic-link']);
-
-            // publishesMigrations(), not publishes(): when the framework's
-            // `database.migrations.update_date_on_publish` is on (its default), it
-            // rewrites the bundled 0001_01_01_00000N ordering prefix to the publish
-            // date. That prefix is right for auto-loading -- the migration files only have
-            // to sort among themselves -- and wrong in the application's migrations
-            // directory, where it would sort them ahead of everything the host has and
-            // give every host the same file names. There is no foreign key at stake:
-            // user_id is a plain string column, on purpose.
-            //
-            // The rewrite has a cost, and boot() pays it: a copy with a fresh prefix is
-            // a different migration by name, so the bundled file and its copy would both
-            // be pending for one table. See migrationsArePublished().
-            $this->publishesMigrations([
-                __DIR__.'/../database/migrations' => database_path('migrations'),
-            ], ['email-magic-link-migrations', 'email-magic-link']);
 
             $this->publishes([
                 __DIR__.'/../resources/views' => resource_path('views/vendor/email-magic-link'),

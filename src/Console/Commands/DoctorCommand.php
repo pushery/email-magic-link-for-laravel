@@ -44,9 +44,9 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * merge means those keys still take effect — but the file never mentions them, so
  * an operator reading it cannot see that a subsystem exists, let alone tune it.
  *
- * A published copy can lag far behind: 33 dot-keys against the package's 56 is a copy
- * with no `resend` block at all, while the application injects the resend guard, a
- * security-relevant subsystem running on defaults its operator cannot see. The better
+ * A published copy can lag far behind: a copy from before the resend guard has no
+ * `resend` block at all, while the application runs the resend guard, a
+ * security-relevant subsystem, on defaults its operator cannot see. The better
  * the defaults, the quieter that drift.
  *
  * So this command answers one question — "what is in the package that my file does

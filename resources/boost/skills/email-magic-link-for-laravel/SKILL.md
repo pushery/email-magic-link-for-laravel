@@ -62,36 +62,24 @@ The other publish tags:
 |---|---|
 | `email-magic-link-views` | the views, to override them in the application |
 | `email-magic-link-lang` | the translations, to override them in the application |
-| `email-magic-link-migrations` | the migrations, in the steps below |
-| `email-magic-link` | every group at once, the migrations included |
+| `email-magic-link` | every group at once |
 
-The migrations run from the package with `php artisan migrate`, and nothing has to be
-published for that. To keep them in the application instead, call
-`\EmailMagicLink\EmailMagicLinkServiceProvider::ignoreMigrations()` in the `register` method
-of one of the application's service providers before the application's first
-`php artisan migrate`, then publish and run them. Pass it `tablesExist: true`, as in
-`ignoreMigrations(tablesExist: true)`: it tells the package that the tables exist, so a
-scheduled purge keeps running, where a bare call means the application declined them and the
-purge is not scheduled.
+The migrations run from the package with `php artisan migrate`, and no tag publishes them. To
+keep the tables in the application's own migrations instead, copy the files from
+`vendor/pushery/email-magic-link-for-laravel/database/migrations` into `database/migrations`
+under their own names. The package stops loading its own migrations once `database/migrations`
+holds a `*_create_magic_link_tokens_table.php`, and where they have already run from the
+package, the `migrations` table recognizes the copies as run. A copy under another name needs
+`\EmailMagicLink\EmailMagicLinkServiceProvider::ignoreMigrations()` in the `register` method of
+one of the application's service providers, or `php artisan migrate` creates
+`magic_link_tokens` and `email_magic_link_invitations` a second time and fails on the first
+that already exists. Pass it `tablesExist: true`, as in `ignoreMigrations(tablesExist: true)`:
+it tells the package that the tables exist, so a scheduled purge keeps running, where a bare
+call means the application declined them and the purge is not scheduled.
 
-```bash
-php artisan vendor:publish --tag="email-magic-link-migrations"
-php artisan migrate
-```
-
-The package also stops loading its own migrations once `database/migrations` holds a
-`*_create_magic_link_tokens_table.php`. A copy under another name, without the call, has
-`php artisan migrate` create `magic_link_tokens` and `email_magic_link_invitations` a second
-time, and it fails on the first that already exists. The `email-magic-link` tag publishes the
-migrations with every other group, so the same holds for it.
-
-Publish the migrations once. A migration a later release adds, which its release notes name,
-is copied from `vendor/pushery/email-magic-link-for-laravel/database/migrations` into
-`database/migrations`, renamed to start with today's date, and never by publishing the tag
-again, which writes every migration a second time under a new date. Where
-`php artisan migrate` has already run them from the package, copy the files from that
-directory under their own names instead of publishing them, so the `migrations` table
-recognizes them as run.
+For a migration a later release adds, which its release notes name, copy that one file the same
+way, then run `php artisan migrate`. An application whose copies carry the date of an earlier
+publish copies it renamed to start with today's date, so that it runs after them.
 
 Every option in `config/email-magic-link.php` is documented inline. The keys that
 decide the shape of the integration:
@@ -312,7 +300,7 @@ the invitation channel, never the sign-in flow (which would sign a non-member in
 // config/email-magic-link.php
 'invitations' => [
     'enabled' => true,
-    'handler' => App\Auth\AcceptInvitation::class,   // implements InvitationHandler
+    'handler' => App\Invitations\AcceptInvitation::class,   // implements InvitationHandler
     'view' => 'auth.accept-invitation',               // your screen; the package ships none
 ],
 ```
@@ -337,15 +325,15 @@ only within its scope, and the handler reads it back as `$invitation->scope`.
 ### Multi-tenancy
 
 An application that swaps its cache per tenant discards Laravel's rate limiter and every
-named limiter with it. Call `app(EmailMagicLink\Support\RateLimits::class)->define()` after the
+named limiter with it. Call `app(\EmailMagicLink\Support\RateLimits::class)->define()` after the
 swap, and put the tenancy middleware into `routes.middleware`; leave `prune.schedule` off
 and run `email-magic-link:purge` through the tenancy runner instead.
 
 Tenants that share one cache keep the cache and point `tenant_scope` at a class implementing
 `EmailMagicLink\Contracts\TenantScope`, whose `current()` answers the tenant of the request,
 read from the request itself, such as its host. The resend counts, the rate-limit buckets of
-an address and the lock of a code then carry it, so requests for an address in one tenant no
-longer use up its window in another. Bind it only where every account belongs to one tenant.
+an address and the lock of a code then carry it, so requests for an address in one tenant do
+not use up its window in another. Bind it only where every account belongs to one tenant.
 
 ## Anti-Patterns
 

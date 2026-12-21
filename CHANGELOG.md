@@ -4,6 +4,23 @@ All notable changes to this package are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.47.0] - 2026-12-21
+
+### ⚠️ Breaking
+
+- **The migrations run from the package, and no tag publishes them.** The tag `email-magic-link-migrations` is gone, and the umbrella tag `email-magic-link` publishes the configuration, the views and the translations. `php artisan vendor:publish --tag=email-magic-link-migrations` reports that there is nothing to publish and writes no file, and `email-magic-link:install` names the directory to copy the migrations from. An application that runs the migrations from the package notices nothing. One that keeps the tables in migrations of its own copies the files from `vendor/pushery/email-magic-link-for-laravel/database/migrations` under their own names, as the installation page describes, and the package stops loading its own once a copy of `*_create_magic_link_tokens_table.php` is there.
+
+  **Upgrade:** an application that published the migrations with the tag keeps its copies. It copies each migration a later release adds from `vendor/pushery/email-magic-link-for-laravel/database/migrations` into `database/migrations`, renamed to start with the current date so that it runs after the copies it has, and runs `php artisan migrate`. A deploy script that publishes the tag can drop the call.
+
+### 📚 Documentation
+
+- **The invitations walkthrough configures its handler under the namespace the page defines it in.** The configuration named `App\Auth\AcceptInvitation` while the class below it is declared in `App\Invitations`, so a host that copied both with invitations switched on had its boot stopped by `InvitationsMisconfiguredException`. The Boost skill names the handler the same way, and calls `RateLimits` by its full name, which a namespaced file resolves as written.
+- **The guide to a gated resource serves the download through a model of the application** instead of a helper the page never defined.
+- **The command reference says what the purge does with invitations and what the doctor reports about it.** The purge clears the settled invitations whenever their table exists, also after invitations were switched off; the scheduled entry runs with `onOneServer()` and an overlap lock that lapses within one interval; and the doctor names tokens that expired or were used more than a day ago and are still stored.
+- **The contracts page marks every secret parameter with `#[\SensitiveParameter]`, as the interfaces do**, on `MagicLinkIssuer`, `TokenStore` and `InvitationStore`, and its section on `ScriptNonce` links the configuration of the nonce. The events page shows the constructors of the two invitation events and that every event carries the request as `?Request`.
+- **The configuration page shows `guard_resolver`, `eligibility`, `ui.layout`, `ui.sign_in_url` and `prune.chunk` in its blocks**, and the README and the installation page name `symfony/console` among the packages it requires.
+- **The multi-tenancy guide says what the lock of an invitation couples where each tenant keeps its invitations in a database of its own.** The lock stays on the address and the guard there as well, so two tenants inviting one address take turns, and after a process died holding the lock, an invitation for that address in another tenant throws `LockTimeoutException` until `lock_hold_seconds` have passed. The contracts page names it under `TenantScope`.
+
 ## [0.46.0] - 2026-12-14
 
 ### ✨ Added
@@ -1665,7 +1682,8 @@ public repository sees the difference.
   `TwoFactorChallengeRequired`).
 - Publishable configuration, migration, and views.
 
-[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.46.0...HEAD
+[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.47.0...HEAD
+[0.47.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.43.0...v0.44.0

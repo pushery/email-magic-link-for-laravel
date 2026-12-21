@@ -178,8 +178,8 @@ return [
     | It does not apply to the sign-in request endpoint, and that is a security
     | property rather than a tuning choice. The lock is taken only for an address
     | that resolves to a user, so the time a request spends queueing for it is a
-    | readable answer to whether that account exists -- measured at 827 ms against
-    | 12 ms with this set to 1, and the caller produces the contention himself by
+    | readable answer to whether that account exists -- measured at over 800 ms
+    | against 12 ms with this set to 1, and the caller produces the contention by
     | sending two requests at once. That endpoint therefore gives up at once, and
     | loses nothing by it: the request holding the lock is already sending the
     | credential, so the answer is the one it would have given anyway.
@@ -353,7 +353,7 @@ return [
     | the scope it belongs to, such as the tenant. The resend counts, the
     | per-address buckets of the rate limiters and the lock taken while a code
     | is issued carry that scope in their keys, so requests for an address in
-    | one tenant no longer use up its window in another under a shared cache.
+    | one tenant do not use up its window in another under a shared cache.
     | Name one only where the scope partitions the accounts: every account
     | belongs to one scope.
     |

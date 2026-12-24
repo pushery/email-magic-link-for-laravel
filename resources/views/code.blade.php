@@ -25,7 +25,7 @@
         @endif
 
         <label for="email">{{ __('email-magic-link::messages.email_label') }}</label>
-        <input id="email" name="email" type="email" autocomplete="email" required value="{{ $email ?: \EmailMagicLink\Support\SentText::old('email') }}"
+        <input id="email" name="email" type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="email" required value="{{ $email ?: \EmailMagicLink\Support\SentText::old('email') }}"
             @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
 
         <label for="code" class="eml-code-label">{{ __('email-magic-link::messages.code_label') }}</label>

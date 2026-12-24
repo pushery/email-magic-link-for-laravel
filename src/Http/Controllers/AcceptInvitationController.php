@@ -16,6 +16,7 @@ use EmailMagicLink\Support\AcceptedInvitation;
 use EmailMagicLink\Support\ClaimFailure;
 use EmailMagicLink\Support\CompletedSignIns;
 use EmailMagicLink\Support\MagicLinkConfig;
+use EmailMagicLink\Support\ReferrerPolicy;
 use Illuminate\Auth\AuthManager;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -58,6 +59,9 @@ final readonly class AcceptInvitationController
 
     public function __invoke(Request $request, #[SensitiveParameter] string $token): Response
     {
+        // Where a validation the handler fails goes back to.
+        ReferrerPolicy::rememberTheWayBack($request);
+
         // Before anything is spent: the token is the whole credential, so accepting a bare
         // one would let an invitation minted for one host be spent at another. The binding
         // names a host, not a server; refusing a forged host is the application's job.

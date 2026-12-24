@@ -112,9 +112,9 @@ final class IssuanceLock
     /**
      * The lock name for a subject.
      *
-     * Public because a caller has to hash the same subject the row is keyed on -- the
-     * normalized address, not the raw input -- and a test has to be able to name the lock it
-     * holds.
+     * Public because a test has to be able to name the lock it holds. The subject is one value
+     * for every row the lock covers: the id of the user, or the address of an invitation as
+     * NormalizedEmail::mailbox() writes it, whichever spelling the row holds.
      *
      * @param  string  $tenant  The scope of the request, as TenantScope names it. Empty, the name
      *                          is the one every release before the contract computed.

@@ -17,6 +17,7 @@ use EmailMagicLink\Support\PurgeChunkIsolation;
 use EmailMagicLink\Support\TokenHasher;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Support\Carbon;
 use SensitiveParameter;
 
@@ -48,13 +49,13 @@ final readonly class DefaultInvitationStore implements FindsAcceptedInvitations,
     {
         $normalized = $this->normalize($email);
 
-        // Serialized per address and guard, on the normalized address -- the same value
-        // the row is keyed on, so two spellings of one mailbox cannot slip past each
+        // Serialized per address and guard, on the one value every spelling of the
+        // address has, so two spellings of one mailbox cannot slip past each
         // other. See IssuanceLock for why the statement order below is not enough on its
         // own. The scope stays out of the lock's key, and so does the request's TenantScope:
         // two scopes of one address then take turns for one transaction, and the revoke below
         // never meets a writer it was not already serialized with.
-        return $this->lock->run('invite', $normalized, $guard, fn (): IssuedInvitationToken => $this->connection()->transaction(function () use ($normalized, $guard, $context, $invitedBy, $ttl, $scope): IssuedInvitationToken {
+        return $this->lock->run('invite', NormalizedEmail::mailbox($email), $guard, fn (): IssuedInvitationToken => $this->connection()->transaction(function () use ($email, $normalized, $guard, $context, $invitedBy, $ttl, $scope): IssuedInvitationToken {
             $now = Carbon::now();
             $plaintext = $this->generateToken();
 
@@ -91,7 +92,7 @@ final readonly class DefaultInvitationStore implements FindsAcceptedInvitations,
             // invitation superseding the unscoped ones: one tenant re-inviting an address must
             // not withdraw the invitation another tenant sent it.
             $superseded = Invitation::model()::query()
-                ->where('email', $normalized)
+                ->whereIn('email', NormalizedEmail::spellings($email))
                 ->where('guard', $guard)
                 ->where('id', '<', $record->id)
                 ->whereNull('accepted_at')
@@ -103,7 +104,11 @@ final readonly class DefaultInvitationStore implements FindsAcceptedInvitations,
                 $superseded->where('scope', $scope);
             }
 
-            $superseded->update(['revoked_at' => $now]);
+            // The rows of another inbox are left out, and those of this one not named: a writer the
+            // lock did not hold back can commit one between the read and the update, and that one
+            // has to go as well.
+            [, $ofAnotherInbox] = $this->byInbox($superseded, $email);
+            $superseded->whereNotIn('id', $ofAnotherInbox)->update(['revoked_at' => $now]);
 
             return new IssuedInvitationToken($plaintext, $record);
         }));
@@ -164,7 +169,7 @@ final readonly class DefaultInvitationStore implements FindsAcceptedInvitations,
     public function revoke(string $email, string $guard, ?string $scope = null): int
     {
         $open = Invitation::model()::query()
-            ->where('email', $this->normalize($email))
+            ->whereIn('email', NormalizedEmail::spellings($email))
             ->where('guard', $guard)
             ->whereNull('accepted_at')
             ->whereNull('revoked_at');
@@ -176,7 +181,9 @@ final readonly class DefaultInvitationStore implements FindsAcceptedInvitations,
             $open->where('scope', $scope);
         }
 
-        return $open->update(['revoked_at' => Carbon::now()]);
+        [$ofThisInbox] = $this->byInbox($open, $email);
+
+        return $open->whereIn('id', $ofThisInbox)->update(['revoked_at' => Carbon::now()]);
     }
 
     public function purge(): int
@@ -365,5 +372,34 @@ final readonly class DefaultInvitationStore implements FindsAcceptedInvitations,
     private function connection(): Connection
     {
         return Invitation::resolve()->getConnection();
+    }
+
+    /**
+     * The ids of the rows the database takes for the address: those of its inbox, and those of another one. A collation
+     * that leaves accents out, MySQL's default among them, finds the row of `anna@bucher.de` for `anna@bücher.de`.
+     *
+     * The read takes locks. On MySQL an update waits for a row another request has inserted and not committed yet, and a
+     * plain read passes over it: an invitation would then withdraw the row of another inbox, and a withdrawal would miss
+     * one of its own. It takes the two columns alone and builds no model, because the one of an application can need more
+     * than these two.
+     *
+     * @param  EloquentBuilder<Invitation>  $found
+     * @return array{list<int|string>, list<int|string>}
+     */
+    private function byInbox(EloquentBuilder $found, string $email): array
+    {
+        $mailbox = NormalizedEmail::mailbox($email);
+        $ofThisInbox = [];
+        $ofAnotherInbox = [];
+
+        foreach ($found->clone()->lockForUpdate()->toBase()->pluck('email', 'id') as $id => $address) {
+            if (is_string($address) && NormalizedEmail::mailbox($address) === $mailbox) {
+                $ofThisInbox[] = $id;
+            } else {
+                $ofAnotherInbox[] = $id;
+            }
+        }
+
+        return [$ofThisInbox, $ofAnotherInbox];
     }
 }

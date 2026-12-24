@@ -13,9 +13,7 @@ use EmailMagicLink\Stores\FindsAcceptedInvitations;
 use EmailMagicLink\Support\AccountAddress;
 use EmailMagicLink\Support\ClaimFailure;
 use EmailMagicLink\Support\MagicLinkConfig;
-use EmailMagicLink\Support\NormalizedEmail;
 use Illuminate\Auth\AuthManager;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -117,9 +115,8 @@ final readonly class ShowInvitationController
         }
 
         $user = $this->auth->guard($invitation->guard)->user();
-        $address = $user instanceof Authenticatable ? AccountAddress::of($user) : null;
 
-        return $address !== null && NormalizedEmail::from($address) === $invitation->email
+        return AccountAddress::isHeldBy($user, $invitation->email)
             ? redirect()->to($this->config->invitationRedirectTo())
             : null;
     }

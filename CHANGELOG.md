@@ -4,6 +4,27 @@ All notable changes to this package are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.48.0] - 2026-12-24
+
+### 🔧 Changed
+
+- **`symfony/polyfill-intl-idn` is required by name.** The package writes a domain outside ASCII in both of its spellings with `idn_to_ascii()` and `idn_to_utf8()`, which the polyfill provides where the `intl` extension is missing. Every application has it already, because `laravel/framework` requires `egulias/email-validator`, which requires it.
+
+### 🐛 Fixed
+
+- **A sign-in mail keeps a mail address in the letters of any script as it was typed.** Where the greeting a `MailIdentity` gives, or the name of the application, held an address such as `ada@exámple.com`, its dot became a look-alike character. The package breaks a web address in these two so that no mail program links it, and it took only an address in ASCII for a mail address.
+- **An account whose address has a domain outside ASCII signs in from every browser.** Such a domain has two spellings, `bücher.de` and `xn--bcher-kva.de`, and both name one inbox. Chrome and Edge send the second from a field of the type `email`, Firefox sends what was typed, and Safari sends nothing. An account that held the other spelling got the answer of an unknown address and no mail. The shipped lookup asks for both spellings now, and the request limits, the wait between two sends and the invitations take both for one address. The bundled screens ask for the address in a field of the type `text` with an email keyboard, so Safari sends the form as well.
+
+  **Upgrade:** an application that published the views has its own `request.blade.php` and `code.blade.php`, plain or under `wirekit/`. With `type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false"` in place of `type="email"` there, Safari sends an address with such a domain, and no phone corrects what somebody types. A `UserLookup` of the application's own is asked once, for the address as it was submitted, so it looks for the other spelling itself where its accounts can have one.
+- **An invitation leaves the open invitation of a look-alike address alone.** MySQL's default collation leaves accents out, so it takes `anna@bücher.de` for `anna@bucher.de`. An invitation to the one withdrew the open invitation of the other, and so did `revoke()`. Both go by the inbox an invitation was issued to now.
+
+### 🔒 Security
+
+- **A greeting and the name of an application open no web page from a sign-in mail, also where they hold an `@`.** The mails set both as text and break a web address in them, so that no mail program links it. That holds now for an address with an `@` behind `www.`, `http:`, `https:` or `ftp:` as well, and for one with characters in it that a browser or a mail program leaves out, such as a soft hyphen or a blank.
+- **The address of a confirmation or invitation page stays on that page.** Its path is the credential, and a link that was opened and not used is still good. Other sites did not receive the address, but the next page of the application did, where a third-party script could read it in `document.referrer`. Every response at such an address sets `Referrer-Policy: no-referrer` now, and both bundled layouts repeat it in a meta tag. The pages without a token in their address keep `same-origin`, and a response that already carries `no-referrer` keeps it. A failed validation in an invitation handler and a `redirect()->back()` in an own `InvalidLinkResponder` return to the page the form was sent from, as before.
+
+  **Upgrade:** an application that published the views has its own `layout.blade.php` and `wirekit/layout.blade.php`, and the meta tag in them wins over the header. Replace `<meta name="referrer" content="same-origin">` there with the condition the bundled layout has in that place, or remove the tag.
+
 ## [0.47.0] - 2026-12-21
 
 ### ⚠️ Breaking
@@ -1682,7 +1703,8 @@ public repository sees the difference.
   `TwoFactorChallengeRequired`).
 - Publishable configuration, migration, and views.
 
-[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.47.0...HEAD
+[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.0...HEAD
+[0.48.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.47.0...v0.48.0
 [0.47.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.44.0...v0.45.0

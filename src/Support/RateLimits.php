@@ -70,7 +70,7 @@ final readonly class RateLimits
     {
         $limit = $this->config->requestLimit();
         $email = $request->input('email');
-        $email = is_string($email) ? NormalizedEmail::from($email) : '';
+        $email = is_string($email) ? NormalizedEmail::mailbox($email) : '';
 
         return [
             // Both subjects are hashed here with the application key (KeyedDigest), and neither
@@ -132,7 +132,7 @@ final readonly class RateLimits
 
         $email = $request->input('email');
 
-        return $this->addressInScope(is_string($email) ? NormalizedEmail::from($email) : '');
+        return $this->addressInScope(is_string($email) ? NormalizedEmail::mailbox($email) : '');
     }
 
     /**

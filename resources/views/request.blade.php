@@ -22,7 +22,7 @@
         @csrf
 
         <label for="email">{{ __('email-magic-link::messages.email_label') }}</label>
-        <input id="email" name="email" type="email" autocomplete="email" required autofocus value="{{ \EmailMagicLink\Support\SentText::old('email') }}"
+        <input id="email" name="email" type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="email" required autofocus value="{{ \EmailMagicLink\Support\SentText::old('email') }}"
             @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
 
         {{-- During a held-back resend this line carries the wait, and the countdown script keeps

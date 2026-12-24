@@ -43,7 +43,11 @@
                              nothing. The server refuses an empty address, and the plain screen draws no mark either. --}}
                         <x-wirekit::input
                             name="email"
-                            type="email"
+                            type="text"
+                            inputmode="email"
+                            autocapitalize="none"
+                            autocorrect="off"
+                            spellcheck="false"
                             :label="__('email-magic-link::messages.email_label')"
                             autocomplete="email"
                             aria-required="true"

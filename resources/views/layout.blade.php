@@ -9,8 +9,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    {{-- Before any stylesheet, so a CDN one never receives this URL, which can carry the token. --}}
-    <meta name="referrer" content="same-origin">
+    {{-- Before any stylesheet: where this URL carries the token, neither a CDN nor the next page of the
+         application may read it, whatever policy a middleware of the application puts on the response. --}}
+    @if (request()->route()?->hasParameter('token'))
+        <meta name="referrer" content="no-referrer">
+    @endif
     <title>@yield('title', __('email-magic-link::messages.sign_in')) &raquo; {{ $emlConfig->applicationName() }}</title>
 
     {{-- The application's per-response CSP nonce, or null when it has no policy.

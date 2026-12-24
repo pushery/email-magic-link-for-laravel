@@ -20,11 +20,15 @@ use Illuminate\Support\Str;
  * and every ASCII punctuation character becomes its reference. The mail shows the characters as they were typed, and
  * its text version decodes the references back.
  *
- * A mail program links an address it finds in the text by itself, so an address in a value is broken as well: a
- * doubled slash or backslash, which opens a web address or a network path, becomes a pair of look-alikes, and so does
- * a dot followed by a label that starts with a letter. An e-mail address stays as typed, because a mail program opens
- * it as a new mail rather than as a page, and an address somebody copies has to be the one that was typed. Every value
- * is text, so a URL the application means to link belongs in the line or in the action of the mail, never in a value.
+ * A mail program links an address it finds in the text by itself, so an address in a value is broken as well, by a
+ * look-alike for each character that makes one: the colon of `http:`, `https:` and `ftp:`, which opens an address even
+ * without slashes, the dot behind a `www` that starts a word, a doubled slash or backslash, and each dot that can stand
+ * in front of the last label of a domain name. So the dots in `Ph.D. Ada` and in `v1.2` stay, and so does the one at the
+ * end of a value. An e-mail address in the letters of any script stays as typed, because a mail program opens it as a
+ * new mail rather than as a page, and an address somebody copies has to be the one that was typed. One in which `www.`
+ * starts a word, such as `www.example.com@example.org`, is broken like the rest, because a mail program finds a web
+ * address there. Every value is text, so a URL the application means to link belongs in the line or in the action of
+ * the mail, never in a value.
  *
  * Both methods return an HtmlString, which `{{ }}` prints as it is. The result is safe as HTML by itself, because the
  * references cover `<`, `>`, `&` and both quotes.
@@ -39,8 +43,37 @@ final class MarkdownText
     /** The 32 characters CommonMark counts as ASCII punctuation, in the order of the code table. */
     private const string PUNCTUATION = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
 
-    /** An e-mail address as a mail program finds one in text. */
-    private const string MAIL_ADDRESS = '/([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/';
+    /** An e-mail address as a mail program finds one in text, in the letters of any script. */
+    private const string MAIL_ADDRESS = '/([\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+)/u';
+
+    /** The start of a web address inside an e-mail address. A letter outside ASCII in front of it does not hide it. */
+    private const string WEB_ADDRESS = '/(?<![A-Za-z0-9_@.-])www\./i';
+
+    /**
+     * The scheme of an address up to its colon. A mail program drops the blanks from what stands between brackets or
+     * quotes before it reads it, so `<ht tp:example.com>` is one as well.
+     */
+    private const string SCHEME = '/(?<![a-z0-9])((?:h[ \t]*t|f)[ \t]*t[ \t]*p[ \t]*(?:s[ \t]*)?)&#58;/i';
+
+    /** A `www` that starts a word, up to its dot, read with blanks between its letters for the same reason. */
+    private const string WWW = '/(?<![a-z0-9]|&#45;|&#46;|&#64;|&#95;)(w[ \t]*w[ \t]*w[ \t]*)&#46;/i';
+
+    /**
+     * The letters a browser reads as two or three ASCII letters in a host. Some of them are the ending of a country by
+     * themselves: U+FB01 is `fi`. An older browser reads U+00DF and U+1E9E that way as well, as `ss`.
+     */
+    private const string LIGATURE = '[\x{DF}\x{0132}\x{0133}\x{01C7}-\x{01CC}\x{01F1}-\x{01F3}\x{1E9E}\x{FB00}-\x{FB06}]';
+
+    /**
+     * A dot that can stand in front of the last label of a domain name. That label starts with a letter and goes on
+     * with a letter or a mark. So a dot stays at the end and in front of a blank, a digit or a punctuation character,
+     * and in front of a letter that the end, a blank or a punctuation character follows, but for one a browser reads as
+     * two or three ASCII letters. Any other dot is a match, whatever stands behind it, because a browser drops some
+     * characters from a host and reads others as letters. It reads no punctuation character that way, but it decodes
+     * what stands behind a percent sign, so that sign does not count as punctuation here. The blanks are named by their
+     * category, because `\s` holds U+180E as well, which a browser drops.
+     */
+    private const string LAST_DOT = '/&#46;(?!\z|(?!&#37;)[\t\p{Z}\p{P}\d]|(?!'.self::LIGATURE.')\p{L}(?:\z|(?!&#37;)[\t\p{Z}\p{P}]))/u';
 
     /**
      * A trusted line, such as a translation, with each placeholder set to its value as text.
@@ -59,7 +92,9 @@ final class MarkdownText
         $line = htmlspecialchars($line, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         foreach ($values as $key => $value) {
-            if (str_ends_with(trim($value), '.')) {
+            $value = self::onOneLine($value);
+
+            if (str_ends_with($value, '.')) {
                 $placeholders = [':'.Str::ucfirst($key), ':'.Str::upper($key), ':'.$key];
                 $line = str_replace(array_map(static fn (string $placeholder): string => $placeholder.'.', $placeholders), $placeholders, $line);
             }
@@ -80,27 +115,43 @@ final class MarkdownText
         return new HtmlString(self::neutral($value));
     }
 
-    private static function neutral(string $value): string
+    /** The value without the characters a mail cannot carry, on one line and without whitespace at its ends. */
+    private static function onOneLine(string $value): string
     {
         // A sequence that is not UTF-8 becomes U+FFFD, as it does under `{{ }}`, because the Markdown parser refuses a
         // mail that holds one. Everything else comes back as it was.
         $value = htmlspecialchars_decode(htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), ENT_QUOTES);
 
+        // The characters XML has no place for go first, but for the two that break a line. libxml2, which reads the
+        // finished HTML for its styles, can drop them, and an address with one inside would be whole again in the mail.
         // Every run of whitespace that holds a line break becomes one space, and the ends are trimmed, so the value
         // stays on the line it was put on and cannot indent itself into a code block.
-        $value = trim(Str::of($value)->replaceMatches('/(?:\h*\R)+\h*/u', ' ')->toString());
+        return trim(Str::of($value)
+            ->replaceMatches('/[\x00-\x08\x0E-\x1F\x{FFFE}\x{FFFF}]/u', '')
+            ->replaceMatches('/(?:\h*\R)+\h*/u', ' ')
+            ->toString());
+    }
 
+    private static function neutral(string $value): string
+    {
         // An e-mail address keeps its characters: the references it gets show the same ones. An address holds no slash
-        // and no backslash, so a doubled one is broken wherever it stands, and a scheme in front of an address still
-        // loses its slashes.
+        // and no backslash, so a doubled one is broken wherever it stands.
         $text = '';
 
-        foreach (Str::of($value)->split(self::MAIL_ADDRESS, flags: PREG_SPLIT_DELIM_CAPTURE) as $index => $part) {
+        foreach (Str::of(self::onOneLine($value))->split(self::MAIL_ADDRESS, flags: PREG_SPLIT_DELIM_CAPTURE) as $index => $part) {
             // The captured parts, at the odd places, are the addresses.
-            $text .= $index % 2 === 1 ? self::references($part) : self::broken(self::references($part));
+            $text .= $index % 2 === 1 && ! Str::isMatch(self::WEB_ADDRESS, $part)
+                ? self::references($part)
+                : self::broken(self::references($part));
         }
 
-        return $text;
+        // What opens a web address is broken in the whole value, because it can stand in front of an e-mail address,
+        // and the letters of a scheme can be the last ones of an address in another script. The look-alikes are
+        // U+2236 (ratio) and U+2024 (one dot leader).
+        return Str::of($text)
+            ->replaceMatches(self::SCHEME, '$1&#8758;')
+            ->replaceMatches(self::WWW, '$1&#8228;')
+            ->toString();
     }
 
     /** Every ASCII punctuation character of the text as its numeric reference. */
@@ -115,12 +166,13 @@ final class MarkdownText
         return strtr($text, $references);
     }
 
-    /** The text with every web address and network path in it broken, so that no mail program links it. */
+    /** The text with each network path broken, and each dot that can stand in front of the last label of a domain name. */
     private static function broken(string $text): string
     {
         // The look-alikes are U+2044 (fraction slash), U+2216 (set minus) and U+2024 (one dot leader).
-        $text = str_replace(['&#47;&#47;', '&#92;&#92;'], ['&#8260;&#8260;', '&#8726;&#8726;'], $text);
-
-        return Str::of($text)->replaceMatches('/&#46;(?=\p{L}[\p{L}\p{N}])/u', '&#8228;')->toString();
+        return Str::of($text)
+            ->replace(['&#47;&#47;', '&#92;&#92;'], ['&#8260;&#8260;', '&#8726;&#8726;'])
+            ->replaceMatches(self::LAST_DOT, '&#8228;')
+            ->toString();
     }
 }

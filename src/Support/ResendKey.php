@@ -9,8 +9,8 @@ namespace EmailMagicLink\Support;
  *
  * Centralizing the key shape keeps the request endpoint (which arms the guard)
  * and the successful-login path (which resets it) in agreement, and applies the
- * same email normalization both use so a differently-cased address still maps to
- * the same guarded key.
+ * same email normalization both use so an address in other letter case, or with the
+ * domain in its other spelling, still maps to the same guarded key.
  *
  * A request in a scope, as TenantScope names it, keys the address within that
  * scope, so the requests of one tenant leave the window of another alone.
@@ -24,7 +24,7 @@ final class ResendKey
 
     public static function forRequest(string $email, string $tenant = ''): string
     {
-        $address = NormalizedEmail::from($email);
+        $address = NormalizedEmail::mailbox($email);
 
         if ($tenant === '') {
             return self::REQUEST_PREFIX.$address;

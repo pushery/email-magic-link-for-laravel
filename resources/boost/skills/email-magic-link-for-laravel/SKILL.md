@@ -271,6 +271,11 @@ attribute against the submitted address and refuses the account otherwise, answe
 for an unknown address, so no mail goes out. When the address lives in another column, add an
 `email` accessor to the model that returns it.
 
+A domain outside ASCII has two spellings, `bücher.de` and `xn--bcher-kva.de`, and browsers send
+either. The bundled lookup asks for both, and the check takes both for one address. Your lookup is
+called once, with the address as it was submitted, so query for the other spelling yourself where
+accounts can have one.
+
 The same pattern applies to `token_store`, `captcha`, `mail_identity` and `invalid_response.via`
 — each takes the class-string of a published contract under
 `EmailMagicLink\Contracts` and falls back to a bundled default.

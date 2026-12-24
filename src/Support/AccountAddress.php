@@ -31,6 +31,17 @@ final class AccountAddress
     }
 
     /**
+     * Whether an account states this address, in whichever spelling of its domain. One that
+     * states no address holds none.
+     */
+    public static function isHeldBy(?Authenticatable $user, string $email): bool
+    {
+        $stated = $user instanceof Authenticatable ? self::of($user) : null;
+
+        return $stated !== null && hash_equals(NormalizedEmail::mailbox($stated), NormalizedEmail::mailbox($email));
+    }
+
+    /**
      * Where the account's mail goes: its own mail route when it declares one, the same
      * route Laravel's notifications use, and its `email` attribute otherwise.
      *

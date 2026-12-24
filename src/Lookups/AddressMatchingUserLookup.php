@@ -6,7 +6,6 @@ namespace EmailMagicLink\Lookups;
 
 use EmailMagicLink\Contracts\UserLookup;
 use EmailMagicLink\Support\AccountAddress;
-use EmailMagicLink\Support\NormalizedEmail;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
@@ -19,9 +18,11 @@ use Illuminate\Contracts\Auth\Authenticatable;
  * screen looks the account up again by what is typed there.
  *
  * So the stored address and the one asked for are both normalized the way every key in
- * this package is, and they have to be byte-for-byte equal. Anything else resolves to
- * null, the answer an unknown address gets, in the same shape. An account with no
- * readable `email` attribute cannot be checked and is refused the same way.
+ * this package is, and they have to be byte-for-byte equal. The two spellings of one
+ * domain, `bücher.de` and `xn--bcher-kva.de`, are equal that way, because they name one
+ * inbox. Anything else resolves to null, the answer an unknown address gets, in the same
+ * shape. An account with no readable `email` attribute cannot be checked and is refused
+ * the same way.
  *
  * It sits on the binding, inside the eligibility gate, for the reason that gate gives:
  * every caller already branches on null, and a host that binds its own lookup is
@@ -37,14 +38,6 @@ final readonly class AddressMatchingUserLookup implements UserLookup
     {
         $user = $this->inner->findByEmail($email, $guard);
 
-        if (! $user instanceof Authenticatable) {
-            return null;
-        }
-
-        $stored = AccountAddress::of($user);
-
-        return $stored !== null && hash_equals(NormalizedEmail::from($stored), NormalizedEmail::from($email))
-            ? $user
-            : null;
+        return AccountAddress::isHeldBy($user, $email) ? $user : null;
     }
 }

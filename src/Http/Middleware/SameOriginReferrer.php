@@ -22,6 +22,10 @@ use Symfony\Component\HttpFoundation\Response;
  * whole URL under it, where any script on that page reads it. {@see ReferrerPolicy} names the
  * policy of each page: `no-referrer` where the URL carries a token, and `same-origin` elsewhere. A
  * response the application gave `no-referrer` already keeps it.
+ *
+ * It wraps the session, so it also undoes the `Sec-Purpose` header that {@see KeepsTokensOutOfTheSession} sets for
+ * the session alone: the header stands again as the browser sent it, before a middleware of the application outside
+ * the routes reads the request again.
  */
 final class SameOriginReferrer
 {
@@ -31,6 +35,18 @@ final class SameOriginReferrer
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
+
+        $sent = $request->attributes->get(KeepsTokensOutOfTheSession::SEC_PURPOSE_OF_THE_BROWSER);
+
+        if (is_array($sent)) {
+            $values = array_values(array_filter($sent, is_string(...)));
+
+            if ($values === []) {
+                $request->headers->remove('Sec-Purpose');
+            } else {
+                $request->headers->set('Sec-Purpose', $values);
+            }
+        }
 
         if ($response->headers->get('Referrer-Policy') !== ReferrerPolicy::HIDDEN) {
             $response->headers->set('Referrer-Policy', ReferrerPolicy::for($request));

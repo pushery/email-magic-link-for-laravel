@@ -4,6 +4,14 @@ All notable changes to this package are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.48.1] - 2026-12-27
+
+### 🔒 Security
+
+- **The session keeps no link that is still good.** The URL of a confirmation or invitation page is in the session while its request runs and no longer, and the session then has the previous page it had before. A `redirect()->back()` in an own `InvalidLinkResponder` and a failed validation in an invitation handler return to the page of the link, as before. A `redirect()->back()` from a later page does not lead to the link. Neither does a `redirect()->intended()` after a middleware such as `auth.session` has sent the visitor to the sign-in. After a failed validation, `old()` has every field except `expires`, `signature` and those that hold the token or the signature.
+
+  **Upgrade:** an application that caches its routes builds the cache again when it takes this version, with `php artisan route:cache` or `php artisan optimize`. Routes cached before the update run without the change.
+
 ## [0.48.0] - 2026-12-24
 
 ### 🔧 Changed
@@ -1703,7 +1711,8 @@ public repository sees the difference.
   `TwoFactorChallengeRequired`).
 - Publishable configuration, migration, and views.
 
-[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.0...HEAD
+[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.1...HEAD
+[0.48.1]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.0...v0.48.1
 [0.48.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.47.0...v0.48.0
 [0.47.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.45.0...v0.46.0

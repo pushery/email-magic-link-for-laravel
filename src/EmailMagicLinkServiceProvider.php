@@ -27,6 +27,7 @@ use EmailMagicLink\Contracts\UserLookup;
 use EmailMagicLink\Eligibility\AlwaysEligible;
 use EmailMagicLink\Exceptions\InvitationsMisconfiguredException;
 use EmailMagicLink\Guards\AllowlistGuardResolver;
+use EmailMagicLink\Http\Middleware\KeepsTokensOutOfTheSession;
 use EmailMagicLink\Http\Middleware\NoIndex;
 use EmailMagicLink\Http\Middleware\SameOriginReferrer;
 use EmailMagicLink\Http\Responses\DefaultInvalidLinkResponder;
@@ -61,6 +62,7 @@ use Illuminate\Contracts\Http\Kernel as KernelContract;
 use Illuminate\Contracts\Translation\Loader;
 use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -508,14 +510,18 @@ final class EmailMagicLinkServiceProvider extends ServiceProvider
     }
 
     /**
-     * Put NoIndex and SameOriginReferrer first in the HTTP kernel's middleware priority.
+     * Put NoIndex and SameOriginReferrer first in the HTTP kernel's middleware priority, and KeepsTokensOutOfTheSession
+     * directly behind the start of the session.
      *
-     * Laravel sorts the middleware of a route by that priority. The session and CSRF middleware of
-     * the `web` group and ThrottleRequests are listed in it and these two are not, so without this
-     * the CSRF check and a route's throttle run outside them, and the 419 or 429 they answer with
-     * leaves without either header. First in the list, the two wrap every middleware of the
-     * package's routes. It is set apart from the route registration because it applies to cached
-     * routes as well, and after the kernel is resolved because a console process never builds it.
+     * Laravel sorts the middleware of a route by that priority. The session middleware of the `web`
+     * group and ThrottleRequests are listed in it. The CSRF middleware is not, and neither are these
+     * three, which stand behind it on the route, so without this the CSRF check and a route's
+     * throttle run outside them, and the 419 or 429 they answer with leaves without either header,
+     * or with the URL of its page left in the session. First in the list, the two header middleware
+     * wrap every middleware of the package's routes. The third needs the session, so it wraps what
+     * runs after the session starts. It is set apart from the route registration because it applies
+     * to cached routes as well, and after the kernel is resolved because a console process never
+     * builds it.
      */
     private function wrapRouteMiddleware(): void
     {
@@ -523,6 +529,7 @@ final class EmailMagicLinkServiceProvider extends ServiceProvider
             if ($kernel instanceof HttpKernel) {
                 $kernel->prependToMiddlewarePriority(SameOriginReferrer::class);
                 $kernel->prependToMiddlewarePriority(NoIndex::class);
+                $kernel->addToMiddlewarePriorityAfter(StartSession::class, KeepsTokensOutOfTheSession::class);
             }
         });
     }
@@ -530,9 +537,9 @@ final class EmailMagicLinkServiceProvider extends ServiceProvider
     private function registerRoutes(MagicLinkConfig $config): void
     {
         if (! $this->app->routesAreCached()) {
-            // NoIndex and SameOriginReferrer are appended here rather than listed in
+            // NoIndex, SameOriginReferrer and KeepsTokensOutOfTheSession are appended here rather than listed in
             // `routes.middleware`, so a host that overrides that key cannot drop them by accident.
-            Route::middleware([...$config->routeMiddleware(), NoIndex::class, SameOriginReferrer::class])
+            Route::middleware([...$config->routeMiddleware(), NoIndex::class, SameOriginReferrer::class, KeepsTokensOutOfTheSession::class])
                 ->prefix($config->routePrefix())
                 ->group(__DIR__.'/../routes/email-magic-link.php');
         }

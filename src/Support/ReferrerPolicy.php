@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EmailMagicLink\Support;
 
+use EmailMagicLink\Http\Middleware\KeepsTokensOutOfTheSession;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 
@@ -35,6 +36,9 @@ final class ReferrerPolicy
      * `redirect()->back()` and a failed validation read the Referer header first, which a page that hides its address
      * sends to nobody, and then the last page of the session, which another tab may have replaced since. The form posts
      * to the address of its page, so that address is where both belong.
+     *
+     * The note holds for this request alone: {@see KeepsTokensOutOfTheSession} takes it
+     * out of the session again once the response stands.
      */
     public static function rememberTheWayBack(Request $request): void
     {
@@ -44,7 +48,7 @@ final class ReferrerPolicy
     }
 
     /** Whether the request reached a route with a token in its path. */
-    private static function hidesTheAddress(Request $request): bool
+    public static function hidesTheAddress(Request $request): bool
     {
         $route = $request->route();
 

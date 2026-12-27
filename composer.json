@@ -97,7 +97,8 @@
                     "laravel/boost": "The Laravel AI stack is followed release by release.",
                     "laravel/roster": "laravel/boost requires releases of it that are younger than the cooldown.",
                     "league/commonmark": "The security advisory of 2026-12-22 covers every release before the fix that appeared that day, which stays inside the cooldown until 2026-12-29.",
-                    "spomky-labs/pki-framework": "The security advisories of 2026-12-05 and 2026-12-23 cover every release before the fix of 2026-12-23, which stays inside the cooldown until 2026-12-30."
+                    "spomky-labs/pki-framework": "The security advisories of 2026-12-05 and 2026-12-23 cover every release before the fix of 2026-12-23, which stays inside the cooldown until 2026-12-30.",
+                    "nesbot/carbon": "The security advisories of 2026-12-26 cover every release before the fix that appeared that day, which stays inside the cooldown until 2027-01-02."
                 }
             }
         }

@@ -4,6 +4,12 @@ All notable changes to this package are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.48.2] - 2026-12-29
+
+### 🔒 Security
+
+- **An address over its length is refused before its format is read.** On Laravel before 13.43 the `email` rule read an address of any length in full, in a time that grows with the square of its length, because it ran in front of the rule for the length. The form that asks for a link and the one that takes a code need no sign-in, so anyone could send such a request. The check of the address now stops at its length, and an address over 255 characters gets that one message where it could get two before.
+
 ## [0.48.1] - 2026-12-27
 
 ### 🔒 Security
@@ -1711,7 +1717,8 @@ public repository sees the difference.
   `TwoFactorChallengeRequired`).
 - Publishable configuration, migration, and views.
 
-[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.1...HEAD
+[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.2...HEAD
+[0.48.2]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.1...v0.48.2
 [0.48.1]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.0...v0.48.1
 [0.48.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.47.0...v0.48.0
 [0.47.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.46.0...v0.47.0

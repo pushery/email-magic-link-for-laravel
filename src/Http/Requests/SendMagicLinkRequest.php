@@ -28,7 +28,9 @@ final class SendMagicLinkRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email', 'max:255'],
+            // The length comes before the format, and `bail` stops there: the address
+            // library never reads an address too long for the column.
+            'email' => ['bail', 'required', 'string', 'max:255', 'email'],
             'channel' => ['sometimes', 'nullable', 'string', Rule::in(['link', 'code'])],
             // Not validated against the allowlist here: an unknown guard falls back
             // to the default in the controller, which keeps guards un-enumerable.

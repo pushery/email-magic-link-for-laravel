@@ -30,7 +30,9 @@ final class ConsumeCodeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email', 'max:255'],
+            // The length comes before the format, and `bail` stops there: the address
+            // library never reads an address too long for the column.
+            'email' => ['bail', 'required', 'string', 'max:255', 'email'],
             'code' => ['required', 'string', 'max:255'],
             'guard' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];

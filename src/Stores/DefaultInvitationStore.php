@@ -19,6 +19,7 @@ use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Support\Carbon;
+use RuntimeException;
 use SensitiveParameter;
 
 /**
@@ -150,20 +151,37 @@ final readonly class DefaultInvitationStore implements FindsAcceptedInvitations,
 
     public function claim(#[SensitiveParameter] string $token): InvitationClaimResult
     {
-        return $this->connection()->transaction(function () use ($token): InvitationClaimResult {
-            $now = Carbon::now();
-            $hash = $this->resolveHash($token);
+        // The application's model can hide a row, by a soft delete or a tenant's global scope, and
+        // the raw UPDATE passes every scope. A claim of a row the model does not show leaves the
+        // transaction with this exception, which undoes the write. Inside a caller's transaction
+        // that goes back to a savepoint, and what the caller wrote before stays.
+        $hidden = new RuntimeException;
 
-            if (! $this->atomicClaim($hash, $now)) {
-                return InvitationClaimResult::failed($this->classify($hash, $now));
+        try {
+            return $this->connection()->transaction(function () use ($token, $hidden): InvitationClaimResult {
+                $now = Carbon::now();
+                $hash = $this->resolveHash($token);
+
+                if (! $this->atomicClaim($hash, $now)) {
+                    return InvitationClaimResult::failed($this->classify($hash, $now));
+                }
+
+                // The model is read after the update, and only for the caller the update let through:
+                // the update decides who gets the invitation, and a read before it would cost every
+                // acceptance one more query and decide nothing.
+                $record = Invitation::model()::query()->where('token_hash', $hash)->first();
+
+                return $record instanceof Invitation
+                    ? InvitationClaimResult::success($record)
+                    : throw $hidden;
+            });
+        } catch (RuntimeException $exception) {
+            if ($exception !== $hidden) {
+                throw $exception;
             }
 
-            $record = Invitation::model()::query()->where('token_hash', $hash)->first();
-
-            return $record instanceof Invitation
-                ? InvitationClaimResult::success($record)
-                : InvitationClaimResult::failed(ClaimFailure::NotFound);
-        });
+            return InvitationClaimResult::failed(ClaimFailure::NotFound);
+        }
     }
 
     public function revoke(string $email, string $guard, ?string $scope = null): int
@@ -312,8 +330,23 @@ final readonly class DefaultInvitationStore implements FindsAcceptedInvitations,
      */
     private function classify(string $hash, CarbonInterface $now): ClaimFailure
     {
-        $record = Invitation::model()::query()->useWritePdo()->where('token_hash', $hash)->first();
+        $lookup = Invitation::model()::query()->useWritePdo()->where('token_hash', $hash);
 
+        // A row that reads as open although there was nothing to claim may be an old one. On MySQL the
+        // first plain read of a transaction fixes what every later one sees, so after the search for a
+        // hash under a retired key, or a read of the caller, the click that lost a race still finds the
+        // row unaccepted. A shared lock reads the latest row. It is taken for such a row only: on MySQL a
+        // locking read of a hash that is not there holds the gap a new invitation may be written into.
+        return $this->reasonAgainst($lookup->first(), $now)
+            ?? $this->reasonAgainst($lookup->sharedLock()->first(), $now)
+            ?? ClaimFailure::NotFound;
+    }
+
+    /**
+     * What stands against the row a lookup returned, or null where it reads as open.
+     */
+    private function reasonAgainst(?Invitation $record, CarbonInterface $now): ?ClaimFailure
+    {
         if (! $record instanceof Invitation) {
             return ClaimFailure::NotFound;
         }
@@ -326,7 +359,7 @@ final readonly class DefaultInvitationStore implements FindsAcceptedInvitations,
             return ClaimFailure::Revoked;
         }
 
-        return $record->isExpired($now) ? ClaimFailure::Expired : ClaimFailure::NotFound;
+        return $record->isExpired($now) ? ClaimFailure::Expired : null;
     }
 
     /**

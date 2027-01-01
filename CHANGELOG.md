@@ -4,6 +4,18 @@ All notable changes to this package are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.48.3] - 2027-01-01
+
+### 🐛 Fixed
+
+- **On MySQL, the `InvitationRejected` event names the right reason for the click that lost a race.** Where another request accepted the invitation in the meantime, the event and the result of `claim()` could say that the token is unknown instead of already used, and unknown instead of revoked where the invitation was withdrawn. It happened only with `APP_PREVIOUS_KEYS` set, or inside a transaction of the caller that had read from the database before. The invitation was accepted only once either way, and the page a visitor sees is the same for every reason, as before.
+- **An invitation the application's own model hides is no longer marked as accepted.** The claim writes `accepted_at` with a statement no global scope reaches, and only then reads the row through the model mapped in `email-magic-link.models`. Where that model hides it, by a soft delete or a tenant's scope, the acceptance was refused but the row stayed spent: it counted as accepted and could not be accepted once shown again. The write is now rolled back, and the refusal is the same as before. A transaction the caller holds around the claim stays open with what it wrote. Rows marked this way earlier are left as they are.
+- **`email-magic-link:install` keeps an existing file when code calls it with `--force` switched off.** A switch handed over from code can arrive as text, as in `Artisan::call('email-magic-link:install', ['--force' => 'false'])`. The command took every text but the empty one and `0` for on, so `false`, `no` and `off` overwrote the published config, and `--views` published the views the same way. It now reads `1`, `true`, `yes` and `on` as on, `0`, `false`, `no` and `off` as off, and refuses any other value before it changes anything. Nothing changes on the command line.
+
+### 🔒 Security
+
+- **A form sent twice no longer signs in an account that has another address by then.** A second request within a minute of a sign-in is answered as that sign-in only while the account carries the address it carried then. Otherwise it gets the answer to a spent link, code or invitation. Another case of the address, or another spelling of its domain, is the same address. The note in the cache holds the address as a keyed hash, and a sign-in noted before the update is not repeated.
+
 ## [0.48.2] - 2026-12-29
 
 ### 🔒 Security
@@ -1717,7 +1729,8 @@ public repository sees the difference.
   `TwoFactorChallengeRequired`).
 - Publishable configuration, migration, and views.
 
-[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.2...HEAD
+[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.3...HEAD
+[0.48.3]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.2...v0.48.3
 [0.48.2]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.1...v0.48.2
 [0.48.1]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.0...v0.48.1
 [0.48.0]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.47.0...v0.48.0

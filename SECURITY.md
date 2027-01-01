@@ -20,7 +20,7 @@ Report them privately through GitHub's [private vulnerability reporting](https:/
 - the affected version(s),
 - and, if possible, a suggested fix.
 
-You can expect an acknowledgment within **3 business days** and an assessment of the report, including a remediation timeline, within **10 business days**. We will keep you informed throughout and credit you in the release notes once a fix ships, unless you prefer to remain anonymous.
+While the package has no public repository, that link answers with `404`. Send the report then to the person who gave you access to the package, and open no issue for it.
 
 ## Dependency updates
 

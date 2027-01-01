@@ -761,13 +761,15 @@ final readonly class MagicLinkConfig
     }
 
     /**
-     * @return 'auto'|'blade'
+     * @return 'auto'|'blade'|'wirekit'
      */
     public function uiMode(): string
     {
-        return $this->string($this->repository()->get('email-magic-link.ui.mode'), 'auto') === 'blade'
-            ? 'blade'
-            : 'auto';
+        return match ($this->repository()->get('email-magic-link.ui.mode')) {
+            'blade' => 'blade',
+            'wirekit' => 'wirekit',
+            default => 'auto',
+        };
     }
 
     /**
@@ -782,9 +784,17 @@ final readonly class MagicLinkConfig
         return is_string($source) && is_a($source, ScriptNonce::class, true) ? $source : null;
     }
 
+    /**
+     * `wirekit` takes the kit at any release. Without a kit the plain screens render in every mode, so a sign-in never
+     * fails over a component that is not there.
+     */
     public function usesWireKit(): bool
     {
-        return $this->uiMode() === 'auto' && WireKit::installed();
+        return match ($this->uiMode()) {
+            'auto' => WireKit::installed(),
+            'wirekit' => WireKit::present(),
+            'blade' => false,
+        };
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace EmailMagicLink\Support;
 
+use SensitiveParameter;
+
 /**
  * A value as it stands in a cache key: hashed with the application key.
  *
@@ -20,7 +22,7 @@ namespace EmailMagicLink\Support;
  */
 final class KeyedDigest
 {
-    public static function of(string $value): string
+    public static function of(#[SensitiveParameter] string $value): string
     {
         $key = config('app.key');
 

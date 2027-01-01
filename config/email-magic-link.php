@@ -462,9 +462,13 @@ return [
     |--------------------------------------------------------------------------
     |
     | "mode" selects the look of the bundled sign-in screens:
-    |   "auto"   render WireKit (pushery/wirekit) views when it is installed,
-    |            otherwise the plain Blade views
-    |   "blade"  always the plain Blade views, even when WireKit is installed
+    |   "auto"     render WireKit (pushery/wirekit) views from the release they
+    |              are proven against, otherwise the plain Blade views
+    |   "wirekit"  render the WireKit views beside any installed release. They
+    |              pass the components props an older release may not know, so
+    |              look at the screens once after an update. Without WireKit the
+    |              plain Blade views render
+    |   "blade"    always the plain Blade views, even when WireKit is installed
     |
     | "vite" lists the Vite entry points the WireKit layout loads, so the host's
     | compiled Tailwind (including WireKit's styles) is present on the page. Set

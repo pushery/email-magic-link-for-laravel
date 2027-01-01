@@ -4,6 +4,16 @@ All notable changes to this package are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.48.4] - 2027-01-01
+
+### 🐛 Fixed
+
+- **An application on a WireKit older than 2.76.0 can keep the designed sign-in screens.** Since 0.48.3 the WireKit screens render only from WireKit 2.76.0 upwards, and beside an older release the plain screens render, although the WireKit screens are the same as in 0.48.2. `ui.mode` (`EMAIL_MAGIC_LINK_UI`) now also takes `wirekit`, which renders them beside any installed release. `auto` stays the default and behaves as before, and without WireKit the plain screens render in every mode. An older release may lack something the screens pass to its components, so each screen is worth a look. `email-magic-link:doctor` says when `auto` shows the plain screens because WireKit is too old, when `wirekit` is set without WireKit installed, and when `ui.mode` holds a value that counts as `auto`.
+
+### 🔒 Security
+
+- **A form sent twice no longer signs in after a new password, a new remember token or `revokeFor()`.** A second request within a minute of a sign-in is answered as that sign-in only while the account also has the password and the remember token it had then, and `revokeFor()` was not called for that account and guard since. Otherwise it gets the answer to a spent link, code or invitation. A remember token is compared only where the account had one or got one by signing in, so a double click on a first sign-in that remembers the person is answered as before. The note in the cache holds the password hash and the token as keyed hashes. `revokeFor()` keeps its mark for two minutes in the store `state_store` names, or in the default store, and where writing it throws, the exception reaches the caller after the open links and codes are spent. A sign-in noted before the update is not repeated.
+
 ## [0.48.3] - 2027-01-01
 
 ### 🐛 Fixed
@@ -1729,7 +1739,8 @@ public repository sees the difference.
   `TwoFactorChallengeRequired`).
 - Publishable configuration, migration, and views.
 
-[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.3...HEAD
+[Unreleased]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.4...HEAD
+[0.48.4]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.3...v0.48.4
 [0.48.3]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.2...v0.48.3
 [0.48.2]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.1...v0.48.2
 [0.48.1]: https://github.com/pushery/email-magic-link-for-laravel/compare/v0.48.0...v0.48.1

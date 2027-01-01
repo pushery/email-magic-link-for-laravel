@@ -83,12 +83,10 @@ trait CompletesMagicLinkLogin
         $signIns = app(CompletedSignIns::class);
         $note = $signIns->remember($request, $credential, $user, $token->guard, $remember);
 
-        $response = app(MagicLinkAuthenticator::class)->authenticate($request, $user, $token->guard, $remember);
-
-        // And under the session signing in left, which a second click carries once the answer to the first arrived.
-        $signIns->carry($request, $credential, $note);
-
-        return $response;
+        // Noted once more after signing in, with a remember token signing in may have set, and under the session it
+        // leaves, which a second click carries once the answer to the first arrived.
+        return $signIns->carryThrough($request, $credential, $note, $user,
+            static fn (): Response => app(MagicLinkAuthenticator::class)->authenticate($request, $user, $token->guard, $remember));
     }
 
     /**
@@ -97,8 +95,9 @@ trait CompletesMagicLinkLogin
      * The second request of a double click carries the session the first one replaced, and a second click after the
      * answer to the first arrived carries the session the first one left; both carry the credential the first one
      * spent. Either is answered as the first was, through the same authenticator, so a second factor is still asked
-     * for. The account is read again: it has to carry the address it carried then, and its eligibility is asked again.
-     * A request that repeats no such sign-in gets null.
+     * for. The account is read again: it has to have the address, password and remember token it had then, with no
+     * revocation of its sign-ins since, and its eligibility is asked again. A request that repeats no such sign-in gets
+     * null.
      */
     protected function repeatedLogin(Request $request, #[SensitiveParameter] string $credential): ?Response
     {
@@ -113,17 +112,14 @@ trait CompletesMagicLinkLogin
             ->createUserProvider(app(MagicLinkConfig::class)->providerForGuard($note['guard']))
             ?->retrieveById($note['user']);
 
-        if (! $user instanceof Authenticatable || ! $signIns->hasSameAddress($note, $user)
+        if (! $user instanceof Authenticatable || ! $signIns->stillHoldsFor($note, $user)
             || ! app(SignInEligibility::class)->allows($user, $note['guard'])) {
             return null;
         }
 
-        $response = app(MagicLinkAuthenticator::class)->authenticate($request, $user, $note['guard'], $note['remember']);
-
-        // Signing in again replaced the session as well, and the next click carries the one it left, within the same minute.
-        $signIns->carry($request, $credential, $note);
-
-        return $response;
+        // Signing in again replaces the session as well, and the next click carries the one it leaves, within the same minute.
+        return $signIns->carryThrough($request, $credential, $note, $user,
+            static fn (): Response => app(MagicLinkAuthenticator::class)->authenticate($request, $user, $note['guard'], $note['remember']));
     }
 
     protected function resolveUser(MagicLinkToken $token): ?Authenticatable

@@ -133,12 +133,10 @@ final readonly class AcceptInvitationController
             return redirect()->to($this->config->invitationRedirectTo());
         }
 
-        $response = app(MagicLinkAuthenticator::class)->authenticate($request, $user, $accepted->guard, false);
-
-        // And under the session signing in left, which a second click carries once the answer to the first arrived.
-        $signIns->carry($request, 'invitation|'.$token, $note);
-
-        return $response;
+        // Noted once more after signing in, and under the session it leaves, which a second click carries once the answer
+        // to the first arrived.
+        return $signIns->carryThrough($request, 'invitation|'.$token, $note, $user,
+            static fn (): Response => app(MagicLinkAuthenticator::class)->authenticate($request, $user, $accepted->guard, false));
     }
 
     /**
@@ -173,8 +171,8 @@ final readonly class AcceptInvitationController
      * is the session that acceptance left.
      *
      * An acceptance that signed nobody in is answered with the same redirect, and one that signed a person in signs them
-     * in again through the same authenticator, while the account still carries the address it carried then.
-     * Nothing is accepted twice: the host's handler is not asked again.
+     * in again through the same authenticator, while the account still has the address, password and remember token it
+     * had then and its sign-ins were not revoked since. Nothing is accepted twice: the host's handler is not asked again.
      */
     private function repeatedAcceptance(Request $request, #[SensitiveParameter] string $credential): ?Response
     {
@@ -191,16 +189,13 @@ final readonly class AcceptInvitationController
 
         $user = $this->auth->createUserProvider($this->config->providerForGuard($note['guard']))?->retrieveById($note['user']);
 
-        if (! $user instanceof Authenticatable || ! $signIns->hasSameAddress($note, $user)) {
+        if (! $user instanceof Authenticatable || ! $signIns->stillHoldsFor($note, $user)) {
             return null;
         }
 
-        $response = app(MagicLinkAuthenticator::class)->authenticate($request, $user, $note['guard'], false);
-
-        // Signing in again replaced the session as well, and the next click carries the one it left, within the same minute.
-        $signIns->carry($request, $credential, $note);
-
-        return $response;
+        // Signing in again replaces the session as well, and the next click carries the one it leaves, within the same minute.
+        return $signIns->carryThrough($request, $credential, $note, $user,
+            static fn (): Response => app(MagicLinkAuthenticator::class)->authenticate($request, $user, $note['guard'], false));
     }
 
     private function refuse(Request $request, ClaimFailure $reason): Response

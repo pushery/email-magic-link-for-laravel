@@ -14,6 +14,7 @@ use EmailMagicLink\Support\DatabaseLockTransaction;
 use EmailMagicLink\Support\EnvNumber;
 use EmailMagicLink\Support\MagicLinkConfig;
 use EmailMagicLink\Support\TableLookup;
+use EmailMagicLink\Support\WireKit;
 use Illuminate\Cache\DatabaseStore;
 use Illuminate\Console\Command;
 use Illuminate\Console\Scheduling\Schedule;
@@ -132,6 +133,7 @@ final class DoctorCommand extends Command
     private function reportApplication(Application $app, Repository $config): void
     {
         $this->reportScriptNonce($config);
+        $this->reportScreens($config);
         $this->reportLinkOrigin($app);
         $this->reportPruneSchedule($app);
         $this->reportStaleTokens($app);
@@ -603,6 +605,47 @@ final class DoctorCommand extends Command
         $this->line('CSP nonce   resolved from '.implode(', then ', $sources));
         $this->line('            Source only: the nonce itself is per-request, so a console run');
         $this->line('            cannot show the value a response would carry.');
+    }
+
+    /**
+     * Report sign-in screens that are not the ones ui.mode reads as asking for.
+     *
+     * A value that is none of the three counts as `auto`, whatever was meant by it. `auto` shows the plain screens
+     * beside a WireKit below the release its screens are proven against. Nothing else says either of the two. An
+     * application on `auto` without WireKit is the ordinary case and gets no line.
+     */
+    private function reportScreens(Repository $config): void
+    {
+        $value = $config->get('email-magic-link.ui.mode');
+        $mode = $this->laravel->make(MagicLinkConfig::class)->uiMode();
+
+        $unknown = ! in_array($value, [null, '', 'auto', 'wirekit', 'blade'], true);
+        $belowTheFloor = $mode === 'auto' && WireKit::present() && ! WireKit::installed();
+        $missing = $mode === 'wirekit' && ! WireKit::present();
+
+        if (! $unknown && ! $belowTheFloor && ! $missing) {
+            return;
+        }
+
+        $this->newLine();
+
+        if ($unknown) {
+            $named = is_string($value) ? "\"{$value}\"" : 'of type '.get_debug_type($value);
+
+            $this->line("Screens     ui.mode is {$named}, which is not a value it knows.");
+            $this->line('            It counts as "auto". The values are "auto", "wirekit" and "blade".');
+        }
+
+        if ($belowTheFloor) {
+            $this->line('Screens     the plain sign-in screens are shown, because the installed WireKit is');
+            $this->line('            below '.WireKit::MINIMUM.', the oldest release the WireKit screens are proven');
+            $this->line('            against. Update WireKit, or set ui.mode to "wirekit".');
+        }
+
+        if ($missing) {
+            $this->line('Screens     the plain sign-in screens are shown, because ui.mode is "wirekit" and');
+            $this->line('            WireKit is not installed.');
+        }
     }
 
     /**

@@ -53,7 +53,16 @@ final readonly class DefaultMagicLinkIssuer implements MagicLinkIssuer
         // Neither narrowed to the guards that are open today nor refused while the channel is
         // off: revoking closes something and opens nothing, and a token left open would work
         // again the moment the channel came back on.
-        return $this->store->revokeFor($user, $guard ?? $this->config->guard());
+        $guard ??= $this->config->guard();
+
+        // The store first, so the links and codes are spent even where the cache cannot be reached. What the cache
+        // throws then reaches the caller, because the revocation is incomplete: a sign-in form sent again may still
+        // sign in.
+        $revoked = $this->store->revokeFor($user, $guard);
+
+        app(CompletedSignIns::class)->revoke($user, $guard);
+
+        return $revoked;
     }
 
     /**

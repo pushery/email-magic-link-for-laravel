@@ -12,8 +12,10 @@ use Composer\InstalledVersions;
  * The class name is held as a string and probed via class_exists, so the package never imports a WireKit symbol and
  * stays loadable when WireKit is absent. Tests override the property to simulate WireKit being present.
  *
- * A WireKit below {@see MINIMUM} counts as absent, so the plain screens render: the WireKit screens pass props an older
- * release does not have, and a Blade tag compiles against whatever the installed kit offers.
+ * A WireKit below {@see MINIMUM} counts as absent to {@see installed()}, so the plain screens render: the WireKit
+ * screens pass props an older release may not have, and a Blade tag compiles against whatever the installed kit offers.
+ * {@see present()} asks only whether the kit is there, for an application that chose the WireKit screens beside any
+ * release.
  */
 final class WireKit
 {
@@ -26,9 +28,16 @@ final class WireKit
 
     public static string $providerClass = 'Pushery\\WireKit\\WireKitServiceProvider';
 
+    /** Whether WireKit is there at all, whatever its release. */
+    public static function present(): bool
+    {
+        return class_exists(self::$providerClass);
+    }
+
+    /** Whether WireKit is there at a release the WireKit screens are proven against. */
     public static function installed(): bool
     {
-        return class_exists(self::$providerClass) && self::satisfies(self::installedVersion());
+        return self::present() && self::satisfies(self::installedVersion());
     }
 
     /**

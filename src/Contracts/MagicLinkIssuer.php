@@ -57,6 +57,10 @@ interface MagicLinkIssuer
      * otherwise still sign in until it expires. A revoked link then fails exactly like
      * one that was already used.
      *
+     * The call also ends what answers a sign-in form sent twice: a form that signed the
+     * account in on that guard a moment ago, sent again, does not sign it in. An
+     * application that takes an account back and ends its sessions calls it for that too.
+     *
      * @param  string|null  $guard  The guard to revoke on, or null for the default. Not
      *                              limited to the allowed guards.
      */

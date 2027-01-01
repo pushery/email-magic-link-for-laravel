@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EmailMagicLink\Console\Commands;
 
+use EmailMagicLink\Support\ReadsSwitches;
 use Illuminate\Console\Command;
 use Symfony\Component\Console\Attribute\AsCommand;
 
@@ -16,6 +17,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
 #[AsCommand(name: 'email-magic-link:install')]
 final class InstallCommand extends Command
 {
+    use ReadsSwitches;
+
     protected $signature = 'email-magic-link:install
         {--force : Overwrite existing published files}
         {--views : Also publish the Blade views for customizing}';

@@ -173,7 +173,8 @@ final readonly class AcceptInvitationController
      * is the session that acceptance left.
      *
      * An acceptance that signed nobody in is answered with the same redirect, and one that signed a person in signs them
-     * in again through the same authenticator. Nothing is accepted twice: the host's handler is not asked again.
+     * in again through the same authenticator, while the account still carries the address it carried then.
+     * Nothing is accepted twice: the host's handler is not asked again.
      */
     private function repeatedAcceptance(Request $request, #[SensitiveParameter] string $credential): ?Response
     {
@@ -190,7 +191,7 @@ final readonly class AcceptInvitationController
 
         $user = $this->auth->createUserProvider($this->config->providerForGuard($note['guard']))?->retrieveById($note['user']);
 
-        if (! $user instanceof Authenticatable) {
+        if (! $user instanceof Authenticatable || ! $signIns->hasSameAddress($note, $user)) {
             return null;
         }
 

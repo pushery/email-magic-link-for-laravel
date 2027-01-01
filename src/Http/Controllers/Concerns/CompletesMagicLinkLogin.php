@@ -97,7 +97,8 @@ trait CompletesMagicLinkLogin
      * The second request of a double click carries the session the first one replaced, and a second click after the
      * answer to the first arrived carries the session the first one left; both carry the credential the first one
      * spent. Either is answered as the first was, through the same authenticator, so a second factor is still asked
-     * for. The account is read and its eligibility asked again, and a request that repeats no sign-in gets null.
+     * for. The account is read again: it has to carry the address it carried then, and its eligibility is asked again.
+     * A request that repeats no such sign-in gets null.
      */
     protected function repeatedLogin(Request $request, #[SensitiveParameter] string $credential): ?Response
     {
@@ -112,7 +113,8 @@ trait CompletesMagicLinkLogin
             ->createUserProvider(app(MagicLinkConfig::class)->providerForGuard($note['guard']))
             ?->retrieveById($note['user']);
 
-        if (! $user instanceof Authenticatable || ! app(SignInEligibility::class)->allows($user, $note['guard'])) {
+        if (! $user instanceof Authenticatable || ! $signIns->hasSameAddress($note, $user)
+            || ! app(SignInEligibility::class)->allows($user, $note['guard'])) {
             return null;
         }
 
